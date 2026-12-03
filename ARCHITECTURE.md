@@ -1,0 +1,13 @@
+# Architecture Map (Modularized)
+- `src/types/maker.ts` → barrel for `maker/{assets,world,character,creatureAndHero}.ts`, `motion.ts`, `inventory.ts` (all domain schemas/types).
+- `src/store/useMakerStore.ts` → app state & actions; delegates pub/sub to `liveTelemetry.ts` and persistence/migrations to `makerStorage.ts`.
+- `src/data/registries.ts` → barrel for `registries/{catalogs,inventoryDefaults,starterProjects}.ts` (biomes, HUD, items, starter levels).
+- `src/utils/terrain.ts` → barrel for `terrain/{core,collision,brushes,presets}.ts` (height/sampling, spatial colliders, sculpt brushes, track/biome generators).
+- `src/ai/aiAppliers.ts` → barrel for `appliers/{shared,objectAndFoliage,characterAndCreature,worldAndGenres,logicAndInterface}.ts` (AI payload sanitizers/appliers).
+- `src/three/characterMakerBuilder.ts` → rig/mesh orchestrator + barrel for `characterMaker/{types,materials,defaults,presets,faceGeometry,earGeometry,hairAndAddons,surfaceCoat,rigSettings}.ts`.
+- `src/three/quadrupedMonsterBuilder.ts` → monster mesh orchestrator + barrel for `quadruped/{types,presetsAndResolve,surfaceCoat,attachments,animator}.ts`.
+- `src/three/islandScene.ts` → world scene orchestrator + barrel for `island/{types,rendererAndAtmosphere,waterAndMaterials,indoorScenes,cavesAndWaterBodies,scatterAndVista}.ts`.
+- `src/three/proceduralModels.ts` → entity mesh router + barrel for `procedural/{creaturesAndHero,propsAndPickups,rpgBuildings}.ts`.
+- `src/components/world/CharacterMakerModal.tsx` → modal/3D preview shell delegating to `characterMaker/{constants,helpers,uiControls}.tsx` and `characterMaker/tabs/{BodyTab,LimbsTab,ExtrasTab,CoatTab,EyesFaceTab}.tsx`.
+- `src/components/play/PlayModeView.tsx` → live 3D play runtime using `playRuntimeHelpers.ts` and `src/features/play/{components,systems}/*`.
+- `src/components/{stages,world,shared,logic,motion,interface,project}/*` → editor stages, domain inspectors, object/plant/canopy makers, and shared modals.
