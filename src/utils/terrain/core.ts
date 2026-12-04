@@ -2059,7 +2059,7 @@ export function smoothOrganicMossLayers(terrain: TerrainData): TerrainData {
   const size = terrain.size;
   const width = size + 1;
   if (terrain.layers.length !== width * width) return terrain;
-  const worldRadius = IslandTerrain.radius;
+  const worldRadius = getTerrainRadius(terrain);
   const step = (2 * worldRadius) / size;
   const nextLayers = terrain.layers.slice();
   let changed = false;
@@ -2096,7 +2096,7 @@ export function applyMountainCaveToTerrain(terrain: TerrainData): TerrainData {
   if (terrain.heights.length !== width * width || terrain.layers.length !== width * width) {
     return terrain;
   }
-  const worldRadius = IslandTerrain.radius;
+  const worldRadius = getTerrainRadius(terrain);
   const step = (2 * worldRadius) / size;
   const nextHeights = terrain.heights.slice();
   const nextLayers = terrain.layers.slice();
@@ -2258,12 +2258,14 @@ export function createInitialTerrain(): TerrainData {
 export function ensureUpgradedTerrain(terrain: TerrainData | undefined): TerrainData {
   if (!terrain) return createInitialTerrain();
   const hasForestEcosystem = terrain.scatter.some(
-    (s) => s.kind === 'pine' || s.kind === 'cattail' || s.kind === 'birch'
+    (s) => s.kind === 'pine' || s.kind === 'cattail' || s.kind === 'birch' || s.kind === 'deadTree'
   );
+  const isCustomLargeWorld = (terrain.worldRadius ?? 0) > IslandTerrain.radius;
   if (
-    terrain.size === IslandTerrain.gridSize &&
+    terrain.size >= IslandTerrain.gridSize &&
+    terrain.size <= 512 &&
     terrain.heights.length === (terrain.size + 1) * (terrain.size + 1) &&
-    (terrain.freeformWorld || hasForestEcosystem)
+    (terrain.freeformWorld || hasForestEcosystem || isCustomLargeWorld)
   ) {
     let upgraded = terrain;
     if (
@@ -2285,7 +2287,7 @@ export function ensureUpgradedTerrain(terrain: TerrainData | undefined): Terrain
       };
     }
     // Upgrade legacy open-pit MountainCave heights back to contoured hillside & portal mouth once
-    if (!upgraded.freeformWorld && terrainHasMainMountainCave(upgraded)) {
+    if (!upgraded.freeformWorld && !isCustomLargeWorld && terrainHasMainMountainCave(upgraded)) {
       const [subX, subZ] = fromMountainCaveLocal(0, -30);
       if (sampleTerrainHeight(upgraded, subX, subZ) < 1.0) {
         upgraded = applyMountainCaveToTerrain(upgraded);
@@ -2633,8 +2635,8 @@ export function sampleLevelHeight(level: GameLevel, x: number, z: number, actorY
       const northBankY = sampleTerrainHeight(level.terrain, surf.northEndX, surf.northEndZ);
       const bankAnchorY = Math.max(southBankY, northBankY, IslandTerrain.waterLevel + 1.15) + surf.elevationY;
       const u = Math.min(1, Math.abs(lz) / Math.max(0.01, surf.halfL));
-      const archCamber = (1 - u * u) * 1.12 * surf.s;
-      const deckY = bankAnchorY + 0.24 * surf.s + archCamber;
+      const archCamber = (1 - u * u) * 0.96 * surf.s;
+      const deckY = bankAnchorY + 0.02 * surf.s + archCamber;
       h = Math.max(h, deckY);
     } else {
       const buildingGroundY = sampleTerrainHeight(level.terrain, surf.wx, surf.wz) + surf.elevationY;
@@ -2643,6 +2645,33 @@ export function sampleLevelHeight(level: GameLevel, x: number, z: number, actorY
   }
 
   return h;
+}
+
+/**
+ * Returns the root placement Y for an entity mesh / collider base so bridge meshes
+ * anchor flush to their bank ground elevation rather than double-lifting by deck camber.
+ */
+export function getEntitySpawnGroundY(
+  level: GameLevel,
+  ent: { kind?: string; name?: string; notes?: string; scale?: number; rotation?: number; elevationY?: number },
+  wx: number,
+  wz: number
+): number {
+  if (ent.kind === 'prop') {
+    const isRope = isRopeBridgeEntity(ent);
+    const isStone = !isRope && isStoneArchBridgeEntity(ent);
+    if (isRope || isStone) {
+      const s = Math.max(0.5, ent.scale ?? 1);
+      const yaw = ((ent.rotation ?? 0) * Math.PI) / 180;
+      const cos = Math.cos(yaw);
+      const sin = Math.sin(yaw);
+      const halfL = (isStone ? 7.5 : 6.8) * s;
+      const southBankY = sampleTerrainHeight(level.terrain, wx + halfL * sin, wz + halfL * cos);
+      const northBankY = sampleTerrainHeight(level.terrain, wx - halfL * sin, wz - halfL * cos);
+      return Math.max(southBankY, northBankY, IslandTerrain.waterLevel + 1.15);
+    }
+  }
+  return sampleLevelHeight(level, wx, wz);
 }
 
 /**

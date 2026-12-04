@@ -1431,7 +1431,8 @@ export function buildDirtPebblesGroup(
   }
   if (dirtCells.length === 0) return null;
 
-  const targetCount = Math.min(880, Math.max(16, Math.round(dirtCells.length * cfg.pebbleDensity * 1.25)));
+  const maxPebbles = terrain.size >= 256 ? 2600 : 880;
+  const targetCount = Math.min(maxPebbles, Math.max(16, Math.round(dirtCells.length * cfg.pebbleDensity * 1.25)));
   const pebbleGeo = createFacetedRockGeometry(0.14, 1.22, 0.65, 1.05, 19);
   const mat = new THREE.MeshStandardMaterial({
     color: '#FFFFFF',

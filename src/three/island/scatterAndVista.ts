@@ -46,8 +46,10 @@ import {
   applySeamlessBoxUVs,
   applySurfaceTextureToMaterial,
 } from '../customTextureManager';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   evaluateVistaHeight,
+  getTerrainRadius,
   IslandTerrain,
   sampleTerrainHeight,
 } from '../../utils/terrain';
@@ -294,6 +296,294 @@ export function createDetailedWildflowerGeometries(): {
   return { stemGeo, leafGeo, petalGeo, centerGeo };
 }
 
+/**
+ * Builds an atmospheric gnarled swamp dead tree (`barkGeo`) with crooked reaching boughs
+ * and delicate pendulous hanging Spanish moss curtains (`mossGeo`).
+ */
+export function createDeadSwampTreeGeometries(variantSeed = 1): {
+  barkGeo: THREE.BufferGeometry;
+  mossGeo: THREE.BufferGeometry;
+} {
+  const dir = variantSeed % 2 === 0 ? 1 : -1;
+  const branchSpecs = [
+    { startY: 3.35, length: 2.35, rBottom: 0.16, rTop: 0.045, tilt: 0.86, yaw: 0.4 * dir, bend: 0.24 },
+    { startY: 3.75, length: 2.15, rBottom: 0.14, rTop: 0.038, tilt: 0.92, yaw: 2.35 * dir, bend: 0.22 },
+    { startY: 4.05, length: 1.95, rBottom: 0.125, rTop: 0.034, tilt: 0.78, yaw: -1.75 * dir, bend: 0.19 },
+    { startY: 4.45, length: 1.75, rBottom: 0.105, rTop: 0.026, tilt: 0.68, yaw: 3.75 * dir, bend: 0.17 },
+    { startY: 4.75, length: 1.45, rBottom: 0.085, rTop: 0.02, tilt: 0.48, yaw: -0.65 * dir, bend: 0.14 },
+  ];
+
+  const mainTrunk = createOrganicTrunkGeometry({
+    rTop: 0.075,
+    rBottom: 0.56,
+    height: 5.35,
+    yOffset: -0.5,
+    radialSegs: 13,
+    heightSegs: 10,
+    rootCount: 6,
+    rootFlare: 0.72,
+    curveX: 0.36 * dir,
+    curveZ: -0.22 * dir,
+    barkFlute: 0.11,
+    uvScaleU: 2.1,
+    uvScaleV: 2.6,
+    branches: branchSpecs,
+  });
+
+  const barkParts: THREE.BufferGeometry[] = [mainTrunk];
+  const mossAnchors: { x: number; y: number; z: number; yaw: number; len: number; width: number }[] = [];
+
+  // Build tapering forked twig limbs & collect realistic Spanish moss drape anchors along each bough
+  for (let bIdx = 0; bIdx < branchSpecs.length; bIdx++) {
+    const b = branchSpecs[bIdx];
+    const startH = b.startY - 0.5;
+    const bx0 = Math.sin((b.startY / 5.35) * Math.PI * 0.95) * (0.36 * dir);
+    const bz0 = Math.sin((b.startY / 5.35) * Math.PI * 1.15 + 0.6) * (-0.22 * dir);
+
+    const sinTilt = Math.sin(b.tilt);
+    const cosTilt = Math.cos(b.tilt);
+    const cosYaw = Math.cos(b.yaw);
+    const sinYaw = Math.sin(b.yaw);
+
+    const pointAlongBranch = (frac: number) => {
+      const lx = b.length * frac * sinTilt;
+      const ly = b.length * frac * cosTilt + Math.sin(frac * Math.PI) * b.bend * 0.65;
+      return {
+        x: bx0 + lx * cosYaw,
+        y: startH + ly,
+        z: bz0 - lx * sinYaw,
+      };
+    };
+
+    const pMid = pointAlongBranch(0.56);
+    const pTip = pointAlongBranch(0.92);
+    mossAnchors.push({
+      x: pMid.x,
+      y: pMid.y - 0.04,
+      z: pMid.z,
+      yaw: b.yaw + 0.5,
+      len: 1.35 + (bIdx % 3) * 0.38,
+      width: 0.42 + (bIdx % 2) * 0.14,
+    });
+    mossAnchors.push({
+      x: pTip.x,
+      y: pTip.y - 0.03,
+      z: pTip.z,
+      yaw: b.yaw - 0.9,
+      len: 1.05 + ((bIdx + 1) % 3) * 0.32,
+      width: 0.32 + (bIdx % 2) * 0.1,
+    });
+
+    // Crooked secondary sub-fork off mid-branch
+    const forkLen = 1.05 + (bIdx % 2) * 0.25;
+    const forkGeo = new THREE.CylinderGeometry(0.014, b.rBottom * 0.48, forkLen, 6, 4);
+    const fPos = forkGeo.attributes.position as THREE.BufferAttribute;
+    for (let vi = 0; vi < fPos.count; vi++) {
+      const fy = fPos.getY(vi) + forkLen * 0.5;
+      const ft = fy / forkLen;
+      fPos.setXYZ(
+        vi,
+        fPos.getX(vi) + Math.sin(ft * Math.PI) * 0.12 * dir,
+        fy,
+        fPos.getZ(vi) - ft * ft * 0.08
+      );
+    }
+    forkGeo.rotateZ(-(b.tilt + 0.26));
+    forkGeo.rotateY(b.yaw + (bIdx % 2 === 0 ? 0.65 : -0.62));
+    forkGeo.translate(pMid.x, pMid.y, pMid.z);
+    forkGeo.computeVertexNormals();
+    barkParts.push(forkGeo);
+  }
+
+  const normalizedBark = barkParts.map((g) => (g.index ? g.toNonIndexed() : g));
+  const barkGeo = mergeGeometries(normalizedBark, false) ?? mainTrunk;
+  for (const g of normalizedBark) {
+    if (g !== barkGeo) g.dispose();
+  }
+  barkGeo.computeVertexNormals();
+
+  // Build layered pendulous Spanish moss curtains (crisscrossed organic frayed ribbons)
+  const mossPositions: number[] = [];
+  const mossUvs: number[] = [];
+  const mossIndices: number[] = [];
+
+  for (let aIdx = 0; aIdx < mossAnchors.length; aIdx++) {
+    const anch = mossAnchors[aIdx];
+    const planes = 2; // two crossed curved ribbons at 65° for volumetric silhouette from every view
+    for (let p = 0; p < planes; p++) {
+      const yaw = anch.yaw + p * 1.15;
+      const cy = Math.cos(yaw);
+      const sy = Math.sin(yaw);
+      const rows = 6;
+      const cols = 4; // 5 vertices across with frayed wavy drop lengths per column
+      const baseV = mossPositions.length / 3;
+
+      for (let r = 0; r <= rows; r++) {
+        const vt = r / rows;
+        // Narrow collar where moss wraps branch -> swells gently -> tapers into ragged wisps at tips
+        const widthEnv = Math.sin(Math.pow(vt, 0.55) * Math.PI * 0.92) * 0.85 + (1 - vt) * 0.25;
+        const driftX = Math.sin(vt * 2.6 + aIdx + p) * 0.09;
+        for (let c = 0; c <= cols; c++) {
+          const ut = c / cols;
+          const uCenter = ut - 0.5;
+          // Distinct frayed strand lengths across the width so bottom edge looks wispy, never rectangular
+          const strandScale = 0.62 + 0.38 * Math.abs(Math.sin(ut * Math.PI * 2.2 + aIdx * 1.7 + p));
+          const dropY = vt * anch.len * strandScale;
+          const lx = uCenter * anch.width * widthEnv;
+          const lz = Math.cos(ut * Math.PI) * 0.045 + driftX;
+          const wx = anch.x + lx * cy - lz * sy;
+          const wy = anch.y - dropY;
+          const wz = anch.z + lx * sy + lz * cy;
+          mossPositions.push(wx, wy, wz);
+          mossUvs.push(ut, 1 - vt);
+        }
+      }
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const i0 = baseV + r * (cols + 1) + c;
+          const i1 = i0 + 1;
+          const i2 = i0 + (cols + 1);
+          const i3 = i2 + 1;
+          mossIndices.push(i0, i2, i1, i1, i2, i3);
+        }
+      }
+    }
+  }
+
+  const mossGeo = new THREE.BufferGeometry();
+  mossGeo.setAttribute('position', new THREE.Float32BufferAttribute(mossPositions, 3));
+  mossGeo.setAttribute('uv', new THREE.Float32BufferAttribute(mossUvs, 2));
+  mossGeo.setIndex(mossIndices);
+  mossGeo.computeVertexNormals();
+
+  return { barkGeo, mossGeo };
+}
+
+/**
+ * Builds notched gently-cupped water-lily pads (single + twin cluster) and a delicate
+ * multi-petal lotus blossom (outer cupped petals + golden stamen center).
+ */
+export function createLilypadGeometries(): {
+  padSingleGeo: THREE.BufferGeometry;
+  padTwinGeo: THREE.BufferGeometry;
+  bloomPetalGeo: THREE.BufferGeometry;
+  bloomCenterGeo: THREE.BufferGeometry;
+} {
+  const buildSinglePad = (radius: number, notchYaw: number, ox = 0, oz = 0, tiltX = 0): THREE.BufferGeometry => {
+    const radialSegs = 22;
+    const rings = 3;
+    const notchHalf = 0.24; // ~27 deg V-notch
+    const startAngle = notchYaw + notchHalf;
+    const sweepAngle = Math.PI * 2 - notchHalf * 2;
+
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+
+    // Center vertex slightly dimpled
+    positions.push(ox, 0.008, oz);
+    uvs.push(0.5, 0.5);
+
+    for (let r = 1; r <= rings; r++) {
+      const rt = r / rings;
+      for (let s = 0; s <= radialSegs; s++) {
+        const ang = startAngle + (s / radialSegs) * sweepAngle;
+        const rimWave = 1 + Math.sin(ang * 5 + notchYaw) * 0.032 + Math.cos(ang * 9) * 0.018;
+        const rr = radius * rt * rimWave;
+        const lx = Math.cos(ang) * rr;
+        const lz = Math.sin(ang) * rr;
+        // Subtle radial leaf veins & curled water-kissed outer rim
+        const vein = Math.sin((s / radialSegs) * Math.PI * 10) * 0.004 * rt;
+        const rimCurl = Math.pow(rt, 3.2) * 0.024;
+        const ly = 0.008 + rimCurl + vein + lz * tiltX;
+        positions.push(ox + lx, ly, oz + lz);
+        uvs.push(0.5 + (lx / (radius * 2)), 0.5 + (lz / (radius * 2)));
+      }
+    }
+
+    const ringStride = radialSegs + 1;
+    // Inner fan triangles
+    for (let s = 0; s < radialSegs; s++) {
+      indices.push(0, 1 + s + 1, 1 + s);
+    }
+    // Outer ring quads
+    for (let r = 1; r < rings; r++) {
+      const rowA = 1 + (r - 1) * ringStride;
+      const rowB = 1 + r * ringStride;
+      for (let s = 0; s < radialSegs; s++) {
+        indices.push(rowA + s, rowA + s + 1, rowB + s, rowA + s + 1, rowB + s + 1, rowB + s);
+      }
+    }
+
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    return g;
+  };
+
+  const padSingleGeo = buildSinglePad(0.46, 0.45);
+  const padA = buildSinglePad(0.42, 0.8, -0.14, -0.06, 0.02);
+  const padB = buildSinglePad(0.28, -1.9, 0.34, 0.24, -0.015);
+  const padTwinGeo =
+    mergeGeometries([padA.toNonIndexed(), padB.toNonIndexed()], false) ?? buildSinglePad(0.44, 1.2);
+  padA.dispose();
+  padB.dispose();
+  padTwinGeo.computeVertexNormals();
+
+  // Multi-petal cupped lotus bloom
+  const petalPositions: number[] = [];
+  const petalUvs: number[] = [];
+  const petalIndices: number[] = [];
+  const addBloomTier = (count: number, len: number, maxW: number, lift: number, yawOffset: number) => {
+    for (let p = 0; p < count; p++) {
+      const yaw = yawOffset + (p / count) * Math.PI * 2;
+      const cy = Math.cos(yaw);
+      const sy = Math.sin(yaw);
+      const segs = 4;
+      const baseV = petalPositions.length / 3;
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const dist = 0.022 + t * len;
+        const y = 0.028 + Math.pow(t, 1.25) * lift;
+        const halfW = Math.max(0.003, Math.sin(Math.pow(t, 0.68) * Math.PI) * maxW);
+        const cup = halfW * 0.45;
+        const pts: [number, number, number][] = [
+          [dist, y + cup, -halfW],
+          [dist, y, 0],
+          [dist, y + cup, halfW],
+        ];
+        for (let k = 0; k < 3; k++) {
+          const [lx, ly, lz] = pts[k];
+          petalPositions.push(-0.04 + lx * cy - lz * sy, ly, 0.02 + lx * sy + lz * cy);
+          petalUvs.push(k * 0.5, t);
+        }
+        if (i < segs) {
+          const r0 = baseV + i * 3;
+          const r1 = baseV + (i + 1) * 3;
+          petalIndices.push(r0, r0 + 1, r1, r0 + 1, r1 + 1, r1);
+          petalIndices.push(r0 + 1, r0 + 2, r1 + 1, r0 + 2, r1 + 2, r1 + 1);
+        }
+      }
+    }
+  };
+  addBloomTier(7, 0.165, 0.048, 0.068, 0.15);
+  addBloomTier(5, 0.125, 0.036, 0.092, 0.62);
+  const bloomPetalGeo = new THREE.BufferGeometry();
+  bloomPetalGeo.setAttribute('position', new THREE.Float32BufferAttribute(petalPositions, 3));
+  bloomPetalGeo.setAttribute('uv', new THREE.Float32BufferAttribute(petalUvs, 2));
+  bloomPetalGeo.setIndex(petalIndices);
+  bloomPetalGeo.computeVertexNormals();
+
+  const bloomCenterGeo = new THREE.SphereGeometry(0.042, 8, 6);
+  bloomCenterGeo.scale(1, 0.65, 1);
+  bloomCenterGeo.translate(-0.04, 0.062, 0.02);
+
+  return { padSingleGeo, padTwinGeo, bloomPetalGeo, bloomCenterGeo };
+}
+
 export function createScatterBuildPlan(
   level: GameLevel,
   terrain: TerrainData,
@@ -345,6 +635,8 @@ export function createScatterBuildPlan(
   const mushrooms: ScatterItem[] = [];
   const reeds: ScatterItem[] = [];
   const cattails: ScatterItem[] = [];
+  const deadTrees: ScatterItem[] = [];
+  const lilypads: ScatterItem[] = [];
   const tallGrasses: ScatterItem[] = [];
   const customItems: ScatterItem[] = [];
 
@@ -371,10 +663,13 @@ export function createScatterBuildPlan(
     (level.gameplayMode === 'rpg' && level.biome === 'swamp');
   const isRpgInterior = Boolean(level.rpgConfig?.isInterior);
 
-  // Deterministically pick ~30% of oak trees evenly across the island (3 out of every 10 oaks)
-  const isOrchardOakIndex = (oakOrdinal: number): boolean => {
+  // Deterministically pick ~30% of oak trees near town (or on standard maps), thinning distant outer forest fruit meshes so huge worlds stay fast
+  const isOrchardOakIndex = (oakOrdinal: number, x = 0, z = 0, totalOaks = 0): boolean => {
     const m = ((oakOrdinal % 10) + 10) % 10;
-    return m === 0 || m === 3 || m === 7;
+    const isClassicOrchard = m === 0 || m === 3 || m === 7;
+    if (totalOaks <= 240) return isClassicOrchard;
+    if (Math.hypot(x, z) < 110) return isClassicOrchard;
+    return ((oakOrdinal % 20) + 20) % 20 === 0;
   };
   let stylizedOakCount = 0;
 
@@ -393,13 +688,17 @@ export function createScatterBuildPlan(
       }
     }
     const { y } = groundAt(item.x, item.z);
-    const minY =
-      item.kind === 'rock' && item.rockClass === 'pebble'
-        ? IslandTerrain.waterLevel - 1.38
-        : item.kind === 'reed' || item.kind === 'cattail' || item.kind === 'rock'
-        ? IslandTerrain.waterLevel - 0.85
-        : IslandTerrain.waterLevel + 0.15;
-    if (y < minY) continue;
+    if (item.kind !== 'lilypad') {
+      const minY =
+        item.kind === 'rock' && item.rockClass === 'pebble'
+          ? IslandTerrain.waterLevel - 1.38
+          : item.kind === 'reed' || item.kind === 'cattail' || item.kind === 'rock'
+          ? IslandTerrain.waterLevel - 0.85
+          : item.kind === 'deadTree'
+          ? IslandTerrain.waterLevel - 0.6
+          : IslandTerrain.waterLevel + 0.15;
+      if (y < minY) continue;
+    }
 
     if (isRpgJungle && (item.kind === 'pine' || item.kind === 'birch')) {
       if (item.kind === 'pine') {
@@ -436,7 +735,7 @@ export function createScatterBuildPlan(
         const rawOakCfg =
           canopyCfg.targetTrees === 'matching' && oakProfile ? oakProfile : canopyCfg;
         const oakOrdinal = stylizedOakCount++;
-        const allowOrchardFruit = isOrchardOakIndex(oakOrdinal);
+        const allowOrchardFruit = isOrchardOakIndex(oakOrdinal, item.x, item.z, scatter.length > 2500 ? 1000 : 100);
         const effectiveOakCfg = rawOakCfg.fruitEnabled
           ? allowOrchardFruit
             ? {
@@ -490,6 +789,8 @@ export function createScatterBuildPlan(
     else if (item.kind === 'mushroom') mushrooms.push(item);
     else if (item.kind === 'reed') reeds.push(item);
     else if (item.kind === 'cattail') cattails.push(item);
+    else if (item.kind === 'deadTree') deadTrees.push(item);
+    else if (item.kind === 'lilypad') lilypads.push(item);
     else if (item.kind === 'tallGrass') tallGrasses.push(item);
     else if (item.kind === 'custom') customItems.push(item);
   }
@@ -629,7 +930,7 @@ export function createScatterBuildPlan(
 
       // Populate ~30% of default oak trees with crisp, slightly smaller apples nestled inside the raised canopy!
       let attachedFruitHolder = rec.fruitHolder;
-      const naturalOrchard = !hasFruit && kind === 'oak' && isOrchardOakIndex(oakOrdinal);
+      const naturalOrchard = !hasFruit && kind === 'oak' && isOrchardOakIndex(oakOrdinal, rec.item.x, rec.item.z, stylizedCanopyTrees.length);
       if (naturalOrchard) {
         ensureSharedOrchardAssets();
         const appleCount = 5;
@@ -1098,7 +1399,7 @@ export function createScatterBuildPlan(
     const fruitDummy = new THREE.Object3D();
 
     treeMeta.forEach((m, i) => {
-      const bearsFruit = isOrchardOakIndex(i);
+      const bearsFruit = isOrchardOakIndex(i, m.x, m.z, treeMeta.length);
       let fruitMeshes: THREE.InstancedMesh[] | undefined;
       let fruitStemMesh: THREE.InstancedMesh | null = null;
       let fruitTotalInstances = 0;
@@ -2199,6 +2500,219 @@ export function createScatterBuildPlan(
     });
   }
 
+  // 10. GNARLED SWAMP DEAD TREES WITH HANGING SPANISH MOSS
+  if (deadTrees.length > 0) {
+    batchSteps.push({
+      label: 'deadTrees',
+      run: () => {
+        const varA = createDeadSwampTreeGeometries(1);
+        const varB = createDeadSwampTreeGeometries(2);
+
+        const deadBarkMat = makeBatchMat({
+          color: '#FFFFFF',
+          roughness: 0.94,
+          diffuseRoughness: 0.9,
+          map: atlas.oakBark,
+          bumpMap: atlas.oakBarkBump,
+          bumpScale: 0.18,
+          slot: 'treeBark',
+        });
+        const mossDrapeMat = makeBatchMat({
+          color: '#FFFFFF',
+          roughness: 0.92,
+          diffuseRoughness: 0.56,
+          doubleSide: true,
+          slot: 'bushes',
+        });
+
+        const barkEntries: BatchInstanceSpec[] = [];
+        const mossEntries: BatchInstanceSpec[] = [];
+        const barkPalette = [
+          new THREE.Color('#564F47'),
+          new THREE.Color('#47423B'),
+          new THREE.Color('#625A4E'),
+          new THREE.Color('#3E3B35'),
+        ];
+        const mossPalette = [
+          new THREE.Color('#7B8D72'),
+          new THREE.Color('#6B7E65'),
+          new THREE.Color('#8A9A7F'),
+          new THREE.Color('#5E7059'),
+        ];
+
+        deadTrees.forEach((item, i) => {
+          const { y } = groundAt(item.x, item.z, 0.35);
+          dummy.position.set(item.x, y, item.z);
+          dummy.rotation.set(
+            Math.sin(i * 2.1) * 0.04,
+            item.rotation,
+            Math.cos(i * 1.7) * 0.04
+          );
+          dummy.scale.setScalar(Math.max(0.85, item.size * 1.08));
+          dummy.updateMatrix();
+          const mat4 = dummy.matrix.clone();
+          const vIdx = i % 2;
+          barkEntries.push({
+            geoIndex: vIdx,
+            matrix: mat4,
+            color: barkPalette[i % barkPalette.length].clone().offsetHSL(0, 0, ((i % 3) - 1) * 0.03),
+          });
+          mossEntries.push({
+            geoIndex: vIdx,
+            matrix: mat4,
+            color: mossPalette[i % mossPalette.length].clone().offsetHSL(((i % 3) - 1) * 0.015, 0, ((i % 4) - 1.5) * 0.025),
+          });
+        });
+
+        const barkBatch = buildBatchedGeometryInstances({
+          geometries: [
+            normalizeGeometryForBatch(varA.barkGeo, 0, 0),
+            normalizeGeometryForBatch(varB.barkGeo, 0, 0),
+          ],
+          material: deadBarkMat,
+          entries: barkEntries,
+          castShadow: true,
+          receiveShadow: true,
+        });
+        const mossBatch = buildBatchedGeometryInstances({
+          geometries: [
+            normalizeGeometryForBatch(varA.mossGeo, 0.024, 0.4),
+            normalizeGeometryForBatch(varB.mossGeo, 0.024, 0.4),
+          ],
+          material: mossDrapeMat,
+          entries: mossEntries,
+          castShadow: false,
+          receiveShadow: true,
+        });
+        addBatchMeshes(barkBatch.batchedMesh, mossBatch.batchedMesh);
+      },
+    });
+  }
+
+  // 11. FLOATING POND LILYPADS & LOTUS BLOSSOMS
+  if (lilypads.length > 0) {
+    batchSteps.push({
+      label: 'lilypads',
+      run: () => {
+        const { padSingleGeo, padTwinGeo, bloomPetalGeo, bloomCenterGeo } = createLilypadGeometries();
+        const padMat = makeBatchMat({
+          color: '#FFFFFF',
+          roughness: 0.46,
+          diffuseRoughness: 0.42,
+          doubleSide: true,
+          slot: 'bushes',
+        });
+        const bloomMat = makeBatchMat({
+          color: '#FFFFFF',
+          roughness: 0.42,
+          diffuseRoughness: 0.35,
+          doubleSide: true,
+          slot: 'flowerPetals',
+        });
+
+        const bodies = terrain.waterBodies ?? [];
+        const waterSurfaceAt = (x: number, z: number): number => {
+          for (const wb of bodies) {
+            if (wb.kind === 'lake' || wb.kind === 'pond') {
+              const rx = Math.max(2, wb.radiusX) * 1.22;
+              const rz = Math.max(2, wb.radiusZ) * 1.22;
+              const u = Math.hypot((x - wb.center[0]) / rx, (z - wb.center[1]) / rz);
+              if (u <= 1.0) return IslandTerrain.waterLevel + wb.waterLevelOffset + 0.03;
+            } else if ((wb.kind === 'river' || wb.kind === 'stream') && wb.points && wb.points.length >= 2) {
+              const rTol = Math.max(2, wb.width * 0.68);
+              for (let k = 0; k < wb.points.length - 1; k++) {
+                const [ax, az] = wb.points[k];
+                const [bx, bz] = wb.points[k + 1];
+                const abx = bx - ax;
+                const abz = bz - az;
+                const lenSq = abx * abx + abz * abz || 1;
+                const t = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / lenSq));
+                if (Math.hypot(x - (ax + abx * t), z - (az + abz * t)) <= rTol) {
+                  return IslandTerrain.waterLevel + wb.waterLevelOffset + 0.03;
+                }
+              }
+            }
+          }
+          return IslandTerrain.waterLevel + 0.025;
+        };
+
+        const padPalette = [
+          new THREE.Color('#479444'),
+          new THREE.Color('#3B823B'),
+          new THREE.Color('#56A349'),
+          new THREE.Color('#407D42'),
+        ];
+        const bloomPalette = [
+          new THREE.Color('#FFF8FA'),
+          new THREE.Color('#FBCFE8'),
+          new THREE.Color('#FDE68A'),
+          new THREE.Color('#FCE7F3'),
+        ];
+        const centerCol = new THREE.Color('#FACC15');
+
+        const padEntries: BatchInstanceSpec[] = [];
+        const bloomEntries: BatchInstanceSpec[] = [];
+
+        lilypads.forEach((item, i) => {
+          const waterY = waterSurfaceAt(item.x, item.z);
+          const bedY = sampleTerrainHeight(terrain, item.x, item.z);
+          if (bedY > waterY - 0.05) return; // keep strictly inside real water basins
+
+          dummy.position.set(item.x, waterY + 0.016, item.z);
+          dummy.rotation.set(0, item.rotation, 0);
+          dummy.scale.setScalar(item.size);
+          dummy.updateMatrix();
+          const mat4 = dummy.matrix.clone();
+
+          padEntries.push({
+            geoIndex: i % 3 === 0 ? 1 : 0,
+            matrix: mat4,
+            color: padPalette[i % padPalette.length].clone().offsetHSL(((i % 5) - 2) * 0.012, 0, ((i % 3) - 1) * 0.03),
+          });
+
+          // ~38% of pads carry a delicate blooming lotus
+          if (i % 5 === 0 || i % 7 === 0) {
+            bloomEntries.push(
+              { geoIndex: 0, matrix: mat4, color: bloomPalette[i % bloomPalette.length] },
+              { geoIndex: 1, matrix: mat4, color: centerCol }
+            );
+          }
+        });
+
+        if (padEntries.length > 0) {
+          const padBatch = buildBatchedGeometryInstances({
+            geometries: [
+              normalizeGeometryForBatch(padSingleGeo, 0.008, 0),
+              normalizeGeometryForBatch(padTwinGeo, 0.008, 0),
+            ],
+            material: padMat,
+            entries: padEntries,
+            receiveShadow: true,
+          });
+          addBatchMeshes(padBatch.batchedMesh);
+        } else {
+          padSingleGeo.dispose();
+          padTwinGeo.dispose();
+        }
+
+        if (bloomEntries.length > 0) {
+          const bloomBatch = buildBatchedGeometryInstances({
+            geometries: [
+              normalizeGeometryForBatch(bloomPetalGeo, 0.008, 0),
+              normalizeGeometryForBatch(bloomCenterGeo, 0.008, 0),
+            ],
+            material: bloomMat,
+            entries: bloomEntries,
+          });
+          addBatchMeshes(bloomBatch.batchedMesh);
+        } else {
+          bloomPetalGeo.dispose();
+          bloomCenterGeo.dispose();
+        }
+      },
+    });
+  }
+
   return {
     stylizedCanopyTrees,
     fallbackLeafHex,
@@ -2938,7 +3452,7 @@ export function buildFallGroundLeavesGroup(terrain: TerrainData): THREE.Instance
   }
   const treeAnchors = deciduousAnchors.length > 0 ? deciduousAnchors : allTreeAnchors;
 
-  const terrainRadius = Math.max(24, IslandTerrain.radius);
+  const terrainRadius = Math.max(24, getTerrainRadius(terrain));
   // Rich carpet of 2,800–4,200 instanced curved leaves painting the landscape in 1 draw call
   const totalLeaves = Math.min(4200, Math.max(2800, allTreeAnchors.length * 42 + 1800));
 

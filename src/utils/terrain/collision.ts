@@ -27,6 +27,7 @@ import {
   isStoneArchBridgeEntity,
   sampleTerrainHeight,
   sampleLevelHeight,
+  getEntitySpawnGroundY,
 } from './core';
 
 export const DUNGEON_WALL_BOXES: WallColliderBox[] = [
@@ -278,8 +279,15 @@ function buildLevelColliderGrid(level: GameLevel): CachedLevelColliderGrid {
           treeId: item.id,
           stumpR: 0.2 * size,
         });
+      } else if (item.kind === 'deadTree') {
+        addCircleCollider(cells, item.x, item.z, 0.42 * size, {
+          treeId: item.id,
+          stumpR: 0.28 * size,
+        });
       } else if (item.kind === 'rock') {
-        addCircleCollider(cells, item.x, item.z, 0.82 * size);
+        if (item.rockClass !== 'pebble') {
+          addCircleCollider(cells, item.x, item.z, 0.82 * size);
+        }
       } else if (item.kind === 'bush') {
         addCircleCollider(cells, item.x, item.z, 0.72 * size);
       } else if (item.kind === 'berryBush') {
@@ -378,7 +386,7 @@ function buildLevelColliderGrid(level: GameLevel): CachedLevelColliderGrid {
       const s = Math.max(0.25, ent.scale ?? 1);
       const [wx, wz] = levelBoardToWorld(level, ent.position);
       const yaw = ((ent.rotation ?? 0) * Math.PI) / 180;
-      const baseY = sampleLevelHeight(level, wx, wz) + (ent.elevationY ?? 0);
+      const baseY = getEntitySpawnGroundY(level, ent, wx, wz) + (ent.elevationY ?? 0);
 
       if (ent.buildingBlock) {
         const shape = ent.buildingBlock.shape;

@@ -837,6 +837,16 @@ export const Overview2DPainter: React.FC<Overview2DPainterProps> = ({
         ctx.beginPath();
         ctx.arc(px, py, Math.max(2.0, 1.7 * scaleM), 0, Math.PI * 2);
         ctx.fill();
+      } else if (item.kind === 'deadTree') {
+        ctx.fillStyle = '#4B5563';
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(2.0, 1.6 * scaleM), 0, Math.PI * 2);
+        ctx.fill();
+      } else if (item.kind === 'lilypad') {
+        ctx.fillStyle = '#10B981';
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(1.5, 1.1 * scaleM), 0, Math.PI * 2);
+        ctx.fill();
       } else if (item.kind === 'bush' || item.kind === 'berryBush') {
         ctx.fillStyle = '#38A169';
         ctx.fillRect(px - 1.5, py - 1.5, 3, 3);

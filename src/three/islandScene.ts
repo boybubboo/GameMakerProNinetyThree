@@ -214,7 +214,7 @@ export function buildIslandMesh(
     : (level.worldRadius && level.worldRadius > 0 ? level.worldRadius : getTerrainRadius(terrain));
 
   const renderSize = TERRAIN_RENDER_SIZE;
-  const waterDepthTexSize = 256;
+  const waterDepthTexSize = worldRadius > 300 ? 384 : 256;
   const initialQuality = options?.terrainQuality ?? 'balanced';
   syncTerrainAtmosphereQuality(initialQuality);
 

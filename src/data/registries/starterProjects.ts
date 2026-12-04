@@ -34,11 +34,13 @@ import {
   fromMountainCaveLocal,
   IslandTerrain,
   levelWorldToBoard,
+  sampleTerrainHeight,
   uid,
 } from '../../utils/terrain';
 import {
   buildCanopyConfigFromUserDefaults,
 } from '../../utils/defaultTreeStyles';
+import { createDefaultFxEmitterConfig } from '../fxEmitterPresets';
 import { StarterActions, defaultHUDProfile, defaultLevelAudio, createEntity } from './catalogs';
 import { createStarterOpenWorldPickups } from './inventoryDefaults';
 import {
@@ -359,64 +361,297 @@ function buildThemedProject(
 }
 
 function buildFloatingIslandProject(name: string): GameProject {
+  const worldR = 640;
   const skyIsland = createBlankLevel('Floating Island Sanctuary', 'meadow', 'openWorld');
+  skyIsland.worldRadius = worldR;
   skyIsland.sky = 'sunny';
   skyIsland.sunAngle = 42;
-  skyIsland.fog = 0.14;
-  skyIsland.weather = 'leaves';
+  skyIsland.timeOfDay = 10.5;
+  skyIsland.autoCycleTime = true;
+  skyIsland.dayCycleSpeed = 0.02;
+  skyIsland.season = 'spring';
+  skyIsland.autoCycleSeasons = true;
+  skyIsland.seasonDurationSec = 1800;
+  skyIsland.fog = 0.08;
+  skyIsland.weather = 'none';
   skyIsland.vistaPreset = 'coastalArchipelago';
+  skyIsland.vistaDensity = 1.25;
+  skyIsland.vistaTreeDensity = 1.45;
   skyIsland.terrain = createFloatingIslandTerrain();
   skyIsland.promotedVillagePieces = buildFloatingIslandVillagePieces(skyIsland.terrain);
   skyIsland.audio = defaultLevelAudio('adventure');
+
+  const toBoard = (wx: number, wz: number) => levelWorldToBoard(skyIsland, wx, wz);
+  const scaleHubEntity = (ent: LevelEntity): LevelEntity => {
+    const ratio = IslandTerrain.radius / worldR;
+    return {
+      ...ent,
+      position: {
+        x: 0.5 + (ent.position.x - 0.5) * ratio,
+        y: 0.5 + (ent.position.y - 0.5) * ratio,
+      },
+    };
+  };
+
+  // Helper to place FX emitters above lake/pond water surfaces cleanly
+  const surfaceOffsetY = (wx: number, wz: number, targetAbsY: number): number => {
+    const groundY = sampleTerrainHeight(skyIsland.terrain!, wx, wz);
+    return targetAbsY - groundY;
+  };
+
+  skyIsland.startPoint = toBoard(-106, 84);
+  skyIsland.portalPoint = toBoard(86, -242);
+
   skyIsland.objectives = [
     buildRiverhavenStarterObjective(),
-    { id: uid(), text: 'Explore the central shrine & cove lagoon', isOptional: false },
-    { id: uid(), text: 'Reach the summit portal via the Sky Stone Lift', isOptional: false },
+    { id: uid(), text: 'Cross the Stone Arch Bridge to explore Wildflower Downs & Whispering Lilypond', isOptional: false },
+    { id: uid(), text: 'Sail or wade to Azure Pine Lake’s Central Island & climb the Alpine Foothills Lift', isOptional: false },
+    { id: uid(), text: 'Brave the misty Mirehollow Swamp to visit Witch Morgana & defeat Mirejaw', isOptional: true },
+    { id: uid(), text: "Optional: Descend into Shadowrock Cavern's Abyssal Vault & Beast Tomb", isOptional: true },
   ];
 
-  const shrineCenter = IslandTerrain.worldToBoard(0, 0);
-  const shrineGuard = IslandTerrain.worldToBoard(12, 10);
-  const coveGuard = IslandTerrain.worldToBoard(38, 42);
-  const ruinGuard = IslandTerrain.worldToBoard(-46, 14);
-  const cliffGuard = IslandTerrain.worldToBoard(72, -36);
-  const coveChest = IslandTerrain.worldToBoard(46, 52);
-  const tombChest = IslandTerrain.worldToBoard(...fromMountainCaveLocal(-19.5, -75.5));
-  const mirrorRelic = IslandTerrain.worldToBoard(...fromMountainCaveLocal(25.2, -69.5));
-  const caveSign = IslandTerrain.worldToBoard(...fromMountainCaveLocal(-3.6, 5.2));
-  const liftStart = IslandTerrain.worldToBoard(92, -52);
-  const liftEnd = IslandTerrain.worldToBoard(106, -68);
+  const skipperPt = toBoard(-106, 84);
+  const entrySignPt = toBoard(-90, 75);
+  const caveSign = toBoard(...fromMountainCaveLocal(-3.6, 5.2));
+  const shrineCenter = toBoard(0, 0);
+  const lakeIslandChest = toBoard(272, -195);
+  const pondTreasure = toBoard(242, 222);
+  const swampTreasure = toBoard(-388, 224);
+  const wildflowerChest = toBoard(-64, 272);
+  const tombChest = toBoard(...fromMountainCaveLocal(-19.5, -75.5));
+  const mirrorRelic = toBoard(...fromMountainCaveLocal(25.2, -69.5));
 
-  skyIsland.objectives.push({
-    id: uid(),
-    text: "Optional: Descend into Shadowrock Cavern's underground Abyssal Vault & Beast Tomb",
-    isOptional: true,
-  });
+  const eastStoneBridge = toBoard(46, 49.2);
+  const westStoneBridge = toBoard(-140, 24.7);
+  const liftStart = toBoard(74, -210);
+  const liftEnd = toBoard(86, -242);
+
+  // Additional BotW weathered road signposts at key junctions, cottages, bridgeheads & summit
+  const villageGateSignPt = toBoard(-42, 62);
+  const eastBridgeSignPt = toBoard(53, 53);
+  const lakeForkSignPt = toBoard(81, 4);
+  const pondSignPt = toBoard(179, 181);
+  const downsSignPt = toBoard(-66, 134);
+  const westForkSignPt = toBoard(-129, 57);
+  const swampSignPt = toBoard(-296, 170);
+  const mountainBaseSignPt = toBoard(84, -248);
+  const summitSignPt = toBoard(-42, -335);
+
+  const shrineGuard = toBoard(14, -8);
+  const bluffGuard = toBoard(68, 326);
+  const islandGuard = toBoard(265, -188);
+  const mirejawPt = toBoard(-344, 282);
+  const witchPt = toBoard(-372, 240);
+
+  // Region FX emitter positions (strictly isolated by biome!)
+  const bfWestPt = toBoard(-64, 285);
+  const bfSouthPt = toBoard(28, 305);
+  const bfEdgePt = toBoard(-118, 215);
+
+  const dfPondPt = toBoard(235, 215);
+  const dfLakePt = toBoard(202, -162);
+
+  const ffWitchPt = toBoard(-378, 242);
+  const ffBogEastPt = toBoard(-330, 198);
+  const ffBogWestPt = toBoard(-412, 282);
+
+  const fogHollowPt = toBoard(-382, 252);
+  const fogEastPt = toBoard(-322, 195);
+  const fogNorthPt = toBoard(-428, 152);
+  const fogSouthPt = toBoard(-355, 298);
+
+  const birdsAlpinePt = toBoard(-45, -310);
+  const birdsLakePt = toBoard(265, -195);
+
+  const pondWaterAbs = IslandTerrain.waterLevel + 2.35; // +0.70m
+  const lakeWaterAbs = IslandTerrain.waterLevel + 0.22; // -1.43m
+  const swampWaterAbs = IslandTerrain.waterLevel + 0.14; // -1.51m
 
   skyIsland.entities = [
-    createEntity('npc', 'Skipper the Islander', 0.16, 0.77, {
+    createEntity('npc', 'Skipper the Islander', skipperPt.x, skipperPt.y, {
       dialogue:
-        'Welcome to Floating Island Sanctuary! Follow the dirt lane northeast through the timber archway into Riverhaven Village—visit the Blacksmith, Bakery, Tavern, Apothecary, Covered Bridge, Orchard, and Pastures!',
+        'Welcome to Floating Island Sanctuary! Follow the lane into Riverhaven Village, cross the Stone Arch Bridge toward Azure Pine Lake and Whispering Lilypond, or wander west into Mirehollow Swamp!',
       cards: [
         makeCard(
           'playerTalks',
           ['say', 'playAnimation'],
-          'Head through the timber archway into Riverhaven Village, or descend beneath Mount Shadowrock into the Abyssal Vault!'
+          'Each corner of our island holds its own wonder—wildflower cottages, a tranquil lilypond, colossal snow peaks, and Witch Morgana’s misty swamp!'
         ),
       ],
     }),
-    createEntity('prop', 'Lantern Signpost', 0.21, 0.74, {
+    createEntity('prop', 'Lantern Signpost', entrySignPt.x, entrySignPt.y, {
       propPreset: 'signpost',
       dialogue:
-        'Ahead NE: Riverhaven Village, Market Square & Covered Bridge · North: Shadowrock Cavern & Sky Shrine · East: Tidal Lagoon',
+        'East: Riverhaven, Covered Bridge & Stone Arch Bridge · NE: Azure Pine Lake & Alpine Peaks · SE: Whispering Lilypond · SW: Wildflower Downs & Mirehollow Swamp',
     }),
     createEntity('prop', 'Cavern Trail Signpost', caveSign.x, caveSign.y, {
       propPreset: 'signpost',
       dialogue:
         'Shadowrock Cavern: Walk the torchlit descent to Echo Crossroads, the Root Waterfall Grotto, and 18m underground to the Abyssal Vault!',
     }),
+    createEntity('prop', 'Village Gate Signpost', villageGateSignPt.x, villageGateSignPt.y, {
+      propPreset: 'signpost',
+      rotation: 20,
+      dialogue:
+        'Riverhaven Village Ahead · Walk the town square, cross the Covered Bridge or East Stone Arch Bridge, or take the south lane toward Wildflower Downs.',
+    }),
+    createEntity('prop', 'Bridgehead Crossroads Signpost', eastBridgeSignPt.x, eastBridgeSignPt.y, {
+      propPreset: 'signpost',
+      rotation: -38,
+      dialogue:
+        'North: Azure Pine Lake & Titanspine Mountain Road · Southeast: Whispering Lilypond & Pondside Cottage · West: Riverhaven Square',
+    }),
+    createEntity('prop', 'Lakeside Trail Signpost', lakeForkSignPt.x, lakeForkSignPt.y, {
+      propPreset: 'signpost',
+      rotation: -14,
+      dialogue:
+        'Northeast: Azure Pine Lake & Lakeside Cabin · North Fork: Alpine Overlook & Titanspine Spiral Mountain Road',
+    }),
+    createEntity('prop', 'Lilypond Glade Signpost', pondSignPt.x, pondSignPt.y, {
+      propPreset: 'signpost',
+      rotation: 42,
+      dialogue:
+        'Whispering Lilypond · Tranquil reeds, lotus blooms, dragonflies & Pondside Glade Cottage just ahead!',
+    }),
+    createEntity('prop', 'Wildflower Downs Signpost', downsSignPt.x, downsSignPt.y, {
+      propPreset: 'signpost',
+      rotation: 18,
+      dialogue:
+        'Wildflower Downs · Follow the blooming lane south to Meadowbrook Cottage and the Southern Sea-Bluff Cottage!',
+    }),
+    createEntity('prop', 'West Crossing Fork Signpost', westForkSignPt.x, westForkSignPt.y, {
+      propPreset: 'signpost',
+      rotation: 52,
+      dialogue:
+        'Northwest: West Creek Stone Arch Bridge & North Foothills Trail · Southwest: Mirehollow Swamp & Witch Morgana’s Hollow',
+    }),
+    createEntity('prop', 'Mirehollow Warning Signpost', swampSignPt.x, swampSignPt.y, {
+      propPreset: 'signpost',
+      rotation: 65,
+      dialogue:
+        'Here Begins Mirehollow Swamp · Watch your step in the drifting bog mist—Morgana’s Hollow & Mirejaw’s Lagoon lie beyond!',
+    }),
+    createEntity('prop', 'Titanspine Ascent Signpost', mountainBaseSignPt.x, mountainBaseSignPt.y, {
+      propPreset: 'signpost',
+      rotation: 120,
+      dialogue:
+        'Titanspine Spiral Road · Follow the winding alpine switchbacks all the way up to Titanspine Peak Summit!',
+    }),
+    createEntity('prop', 'Titanspine Summit Signpost', summitSignPt.x, summitSignPt.y, {
+      propPreset: 'signpost',
+      rotation: 180,
+      dialogue:
+        'Titanspine Peak Summit (84m) · Gaze out over Azure Pine Lake, Riverhaven Valley, Wildflower Downs & Mirehollow Swamp!',
+    }),
+    createEntity('prop', 'East River Stone Arch Bridge', eastStoneBridge.x, eastStoneBridge.y, {
+      notes: 'RPG Prop: stoneArchBridge',
+      scale: 1.12,
+      rotation: 16,
+    }),
+    createEntity('prop', 'West Creek Stone Arch Bridge', westStoneBridge.x, westStoneBridge.y, {
+      notes: 'RPG Prop: stoneArchBridge',
+      scale: 1.12,
+      rotation: -29,
+    }),
+    createEntity('npc', 'Morgana the Bog Witch', witchPt.x, witchPt.y, {
+      dialogue:
+        'Hehe... few wander this deep into Mirehollow Swamp! Watch the glowing fireflies in the Spanish moss—and mind Mirejaw lurking by the bog pools!',
+      styleTint: '#4C1D95',
+      autoHeadFocus: true,
+      cards: [
+        makeCard(
+          'playerTalks',
+          ['say', 'playAnimation'],
+          'Brewed any moon-lilies lately? Mirejaw guards the sunken pool south of my cottage—strike true and dodge his venom!'
+        ),
+      ],
+    }),
+    createEntity('baddie', 'Mirejaw the Swamp Monster', mirejawPt.x, mirejawPt.y, {
+      health: 16,
+      speed: 2.9,
+      isBoss: true,
+      brain: 'Patroller',
+      dialogue: 'Grrrghh... the bog swallows trespassers!',
+      monsterConfig: {
+        id: 'preset_mirejaw_swamp_monster',
+        name: 'Mirejaw the Swamp Monster',
+        presetId: 'swamp_colossus',
+        role: 'baddie',
+        legPairs: 2,
+        headCount: 1,
+        headStyle: 'dino',
+        hornStyle: 'stagAntlers',
+        wingStyle: 'none',
+        canFly: false,
+        tailStyle: 'bladeFin',
+        spineSpikes: true,
+        bodyLength: 1.32,
+        bodyWidth: 1.28,
+        legHeight: 0.96,
+        scale: 1.38,
+        bodyColor: '#253821',
+        bellyColor: '#4E6B38',
+        accentColor: '#121C0F',
+        eyeColor: '#A3E635',
+        wingColor: '#1E2D1A',
+        isBoss: true,
+        speed: 2.9,
+        health: 16,
+        primaryAttack: 'poisonSpit',
+        secondaryAttack: 'clawSlash',
+        specialAbility: 'regenerator',
+        attackPower: 2,
+        attackRange: 8.5,
+        attackCooldown: 1.55,
+        surfaceCoat: {
+          mode: 'scalesDragon',
+          intensity: 0.72,
+          density: 1.15,
+          scaleSize: 1.15,
+          clumpiness: 0.48,
+          tipColor: '#65A30D',
+        },
+        baddieAI: {
+          detectionMode: 'both',
+          aggroRange: 26,
+          sightAngleDeg: 140,
+          territoryRadius: 24,
+          patrolPattern: 'wander',
+          flightPattern: 'hover',
+          flightAltitude: 0,
+          hoverAttackHeight: 0,
+          windupClueStyle: 'headSway3',
+          varietyFactor: 0.72,
+          primaryAction: 'poisonSpit',
+          secondaryAction: 'clawSlash',
+          actionPool: ['poisonSpit', 'clawSlash', 'groundPound'],
+          bossRewardCoins: 28,
+          bossRewardItems: ['healing_tonic', 'forest_herbs'],
+        },
+      },
+      cards: [makeCard('seesPlayer', ['chase'])],
+    }),
     createEntity('treasure', 'Shrine Chest', shrineCenter.x, shrineCenter.y, {
       mechTemplate: 'treasureChest',
       cards: [makeCard('playerTouches', ['giveTreasure', 'playSound', 'destroySelf'], '5 coins')],
+    }),
+    createEntity('treasure', 'Lake Island Relic Chest', lakeIslandChest.x, lakeIslandChest.y, {
+      mechTemplate: 'treasureChest',
+      cards: [makeCard('playerTouches', ['giveTreasure', 'playSound', 'destroySelf'], '12 coins')],
+    }),
+    createEntity('treasure', 'Lilypond Lotus Crown', pondTreasure.x, pondTreasure.y, {
+      pickupable: true,
+      pickupItemId: 'golden_crown',
+      pickupQty: 1,
+      cards: [makeCard('playerTouches', ['giveTreasure', 'playSound', 'destroySelf'], '6 coins')],
+    }),
+    createEntity('treasure', 'Witch Hollow Chest', swampTreasure.x, swampTreasure.y, {
+      mechTemplate: 'treasureChest',
+      cards: [makeCard('playerTouches', ['giveTreasure', 'playSound', 'destroySelf'], '9 coins')],
+    }),
+    createEntity('treasure', 'Meadowbrook Trove', wildflowerChest.x, wildflowerChest.y, {
+      mechTemplate: 'treasureChest',
+      cards: [makeCard('playerTouches', ['giveTreasure', 'playSound', 'destroySelf'], '6 coins')],
     }),
     createEntity('treasure', 'Abyssal Tomb Relic Chest', tombChest.x, tombChest.y, {
       mechTemplate: 'treasureChest',
@@ -435,41 +670,220 @@ function buildFloatingIslandProject(name: string): GameProject {
       brain: 'Patroller',
       cards: [makeCard('seesPlayer', ['chase'])],
     }),
-    createEntity('baddie', 'Vesper the Cove Cutthroat', coveGuard.x, coveGuard.y, {
-      health: 3,
+    createEntity('baddie', 'Vesper the Bluff Cutthroat', bluffGuard.x, bluffGuard.y, {
+      health: 4,
       brain: 'Chaser',
       speed: 2.8,
       cards: [makeCard('seesPlayer', ['chase'])],
     }),
-    createEntity('baddie', 'Bram the Ruin Marauder', ruinGuard.x, ruinGuard.y, {
+    createEntity('baddie', 'Gideon the Lake Corsair', islandGuard.x, islandGuard.y, {
       health: 5,
-      brain: 'Charger',
-      cards: [makeCard('seesPlayer', ['chase'])],
-    }),
-    createEntity('baddie', 'Gideon the Sky-Corsair', cliffGuard.x, cliffGuard.y, {
-      health: 4,
       brain: 'Patroller',
       cards: [makeCard('seesPlayer', ['chase'])],
     }),
-    createEntity('treasure', 'Lagoon Chest', coveChest.x, coveChest.y, {
-      pickupable: true,
-      pickupItemId: 'golden_crown',
-      pickupQty: 1,
-      cards: [makeCard('playerTouches', ['giveTreasure', 'playSound', 'destroySelf'], '6 coins')],
-    }),
-    createEntity('platform', 'Sky Stone Lift', liftStart.x, liftStart.y, {
+    createEntity('platform', 'Alpine Overlook Sky Lift', liftStart.x, liftStart.y, {
       platformPreset: 'stoneLift',
-      platformSpeed: 2.2,
+      platformSpeed: 2.6,
       platformEnd: liftEnd,
     }),
-    ...createFloatingIslandVillageEntities(),
-    ...createStarterOpenWorldPickups(),
+
+    // Living Butterflies — strictly in sunlit Wildflower Downs
+    createEntity('fxEmitter', 'Wildflower Meadow Butterflies', bfWestPt.x, bfWestPt.y, {
+      fxEmitter: {
+        ...createDefaultFxEmitterConfig('butterflies'),
+        roamRadius: 24,
+        elevationY: 1.6,
+        critterCount: 24,
+        maxParticles: 48,
+        critterSize: 0.28,
+        moveSpeed: 1.45,
+      },
+    }),
+    createEntity('fxEmitter', 'Southern Downs Butterflies', bfSouthPt.x, bfSouthPt.y, {
+      fxEmitter: {
+        ...createDefaultFxEmitterConfig('butterflies'),
+        roamRadius: 26,
+        elevationY: 1.6,
+        critterCount: 22,
+        maxParticles: 48,
+        critterSize: 0.28,
+        moveSpeed: 1.5,
+      },
+    }),
+    createEntity('fxEmitter', 'Meadowbrook Butterflies', bfEdgePt.x, bfEdgePt.y, {
+      fxEmitter: {
+        ...createDefaultFxEmitterConfig('butterflies'),
+        roamRadius: 20,
+        elevationY: 1.5,
+        critterCount: 18,
+        maxParticles: 40,
+        critterSize: 0.26,
+        moveSpeed: 1.4,
+      },
+    }),
+
+    // Delicate Dragonflies — strictly over Whispering Lilypond & Azure Pine Lake reeds
+    createEntity('fxEmitter', 'Lilypond Dragonflies', dfPondPt.x, dfPondPt.y, {
+      elevationY: surfaceOffsetY(235, 215, pondWaterAbs),
+      fxEmitter: {
+        ...createDefaultFxEmitterConfig('dragonflies'),
+        roamRadius: 22,
+        elevationY: 0.75,
+        critterCount: 16,
+        maxParticles: 40,
+        critterSize: 0.27,
+        moveSpeed: 3.6,
+      },
+    }),
+    createEntity('fxEmitter', 'Lake Cove Dragonflies', dfLakePt.x, dfLakePt.y, {
+      elevationY: surfaceOffsetY(202, -162, lakeWaterAbs),
+      fxEmitter: {
+        ...createDefaultFxEmitterConfig('dragonflies'),
+        roamRadius: 22,
+        elevationY: 0.85,
+        critterCount: 14,
+        maxParticles: 36,
+        critterSize: 0.27,
+        moveSpeed: 3.5,
+      },
+    }),
+
+    // Glowing Fireflies & Low Bog Mist — strictly in Mirehollow Spooky Swamp
+    createEntity('fxEmitter', 'Witch Hollow Fireflies', ffWitchPt.x, ffWitchPt.y, {
+      fxEmitter: {
+        ...createDefaultFxEmitterConfig('fireflies'),
+        roamRadius: 22,
+        elevationY: 1.4,
+        critterCount: 32,
+        maxParticles: 64,
+        critterSize: 0.14,
+        emissiveIntensity: 2.35,
+      },
+    }),
+    createEntity('fxEmitter', 'East Bayou Fireflies', ffBogEastPt.x, ffBogEastPt.y, {
+      elevationY: surfaceOffsetY(-330, 198, swampWaterAbs),
+      fxEmitter: {
+        ...createDefaultFxEmitterConfig('fireflies'),
+        roamRadius: 22,
+        elevationY: 1.25,
+        critterCount: 28,
+        maxParticles: 60,
+        critterSize: 0.14,
+        emissiveIntensity: 2.25,
+      },
+    }),
+    createEntity('fxEmitter', 'Deep Mire Fireflies', ffBogWestPt.x, ffBogWestPt.y, {
+      elevationY: surfaceOffsetY(-412, 282, swampWaterAbs),
+      fxEmitter: {
+        ...createDefaultFxEmitterConfig('fireflies'),
+        roamRadius: 24,
+        elevationY: 1.3,
+        critterCount: 30,
+        maxParticles: 60,
+        critterSize: 0.14,
+        emissiveIntensity: 2.35,
+      },
+    }),
+    createEntity('fxEmitter', 'Witch Hollow Bog Mist', fogHollowPt.x, fogHollowPt.y, {
+      elevationY: surfaceOffsetY(-382, 252, swampWaterAbs + 0.35),
+      fxEmitter: {
+        ...createDefaultFxEmitterConfig('fog'),
+        areaRadius: 34,
+        areaHeight: 2.2,
+        elevationY: 0.65,
+        startColor: '#9EB394',
+        endColor: '#4E614B',
+        maxParticles: 52,
+        density: 85,
+        startSize: 5.4,
+        endSize: 6.8,
+        speed: 0.35,
+      },
+    }),
+    createEntity('fxEmitter', 'East Bayou Swamp Mist', fogEastPt.x, fogEastPt.y, {
+      elevationY: surfaceOffsetY(-322, 195, swampWaterAbs + 0.35),
+      fxEmitter: {
+        ...createDefaultFxEmitterConfig('fog'),
+        areaRadius: 32,
+        areaHeight: 2.2,
+        elevationY: 0.6,
+        startColor: '#92A88B',
+        endColor: '#485947',
+        maxParticles: 48,
+        density: 80,
+        startSize: 5.2,
+        endSize: 6.6,
+        speed: 0.32,
+      },
+    }),
+    createEntity('fxEmitter', 'North Deadwood Mist', fogNorthPt.x, fogNorthPt.y, {
+      elevationY: surfaceOffsetY(-428, 152, swampWaterAbs + 0.35),
+      fxEmitter: {
+        ...createDefaultFxEmitterConfig('fog'),
+        areaRadius: 34,
+        areaHeight: 2.3,
+        elevationY: 0.7,
+        startColor: '#8DA388',
+        endColor: '#425243',
+        maxParticles: 50,
+        density: 82,
+        startSize: 5.4,
+        endSize: 6.9,
+        speed: 0.34,
+      },
+    }),
+    createEntity('fxEmitter', 'Mirejaw Lagoon Mist', fogSouthPt.x, fogSouthPt.y, {
+      elevationY: surfaceOffsetY(-355, 298, swampWaterAbs + 0.35),
+      fxEmitter: {
+        ...createDefaultFxEmitterConfig('fog'),
+        areaRadius: 34,
+        areaHeight: 2.2,
+        elevationY: 0.65,
+        startColor: '#94AB8E',
+        endColor: '#495C49',
+        maxParticles: 52,
+        density: 85,
+        startSize: 5.4,
+        endSize: 6.8,
+        speed: 0.35,
+      },
+    }),
+
+    // Alpine & Lake Birds circling high peaks and open water
+    createEntity('fxEmitter', 'Alpine Peak Eagles', birdsAlpinePt.x, birdsAlpinePt.y, {
+      elevationY: 26,
+      fxEmitter: {
+        ...createDefaultFxEmitterConfig('birds'),
+        roamRadius: 58,
+        elevationY: 14,
+        critterCount: 14,
+        maxParticles: 32,
+        critterSize: 0.48,
+        moveSpeed: 3.4,
+      },
+    }),
+    createEntity('fxEmitter', 'Lake Sky Swallows', birdsLakePt.x, birdsLakePt.y, {
+      elevationY: 16,
+      fxEmitter: {
+        ...createDefaultFxEmitterConfig('birds'),
+        roamRadius: 48,
+        elevationY: 12,
+        critterCount: 12,
+        maxParticles: 30,
+        critterSize: 0.36,
+        moveSpeed: 3.1,
+      },
+    }),
+
+    ...createFloatingIslandVillageEntities(worldR),
+    ...createStarterOpenWorldPickups().map(scaleHubEntity),
   ];
 
   return {
     id: uid(),
     name,
-    tagline: 'A lush floating island paradise with sky lifts, caves, and hidden coves.',
+    tagline:
+      'A vast 1.28km open-world paradise with soaring snowy peaks, conifer lake island, lilypad pond, stone bridges, wildflowers & a misty witch swamp.',
     symbol: 'sun.max.fill',
     colorHex: '#20B46A',
     updatedAt: new Date().toISOString(),
@@ -480,7 +894,7 @@ function buildFloatingIslandProject(name: string): GameProject {
     enabledActions: [...StarterActions, 'pickFruit'],
     hud: defaultHUDProfile(),
     currencies: ['Coins', 'Gems', 'Keys'],
-    coverTagline: 'Coves, bridges, mountain grottos and a summit shrine.',
+    coverTagline: 'Alpine ranges, bridges, lilyponds, lakes & Witch Morgana’s spooky swamp.',
     difficulty: 'Easy',
     published: false,
   };

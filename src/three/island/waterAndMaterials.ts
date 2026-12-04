@@ -683,8 +683,17 @@ export function createTerrainMaterial(
     const mSnowBand = smoothstep(uMtnSnowH.sub(uMtnBandSoftness), uMtnSnowH.add(uMtnBandSoftness), mAlt);
     const slopeTrig = clamp(uProcCliffThreshold.add(edgeJitter.mul(0.13)), 0.14, 0.85);
     const rockSlope = smoothstep(slopeTrig.sub(0.1), slopeTrig.add(0.26), slopeAmt).mul(uProcAutoSlopeBlend);
-    const rockCov = clamp(max(rockSlope, mRockBand.mul(0.82)).mul(float(1.0).sub(mSnowBand.mul(0.88))), 0.0, 1.0);
-    const snowCov = mSnowBand.mul(float(1.0).sub(smoothstep(0.58, 0.9, slopeAmt).mul(0.65)));
+    const dirtRoadPreserve = float(1.0).sub(
+      smoothstep(0.12, 0.52, clamp(vW1.z.add(vW2.y.mul(0.85)), 0.0, 1.0)).mul(0.82)
+    );
+    const rockCov = clamp(
+      max(rockSlope, mRockBand.mul(0.82)).mul(float(1.0).sub(mSnowBand.mul(0.88))).mul(dirtRoadPreserve),
+      0.0,
+      1.0
+    );
+    const snowCov = mSnowBand
+      .mul(float(1.0).sub(smoothstep(0.58, 0.9, slopeAmt).mul(0.65)))
+      .mul(dirtRoadPreserve);
 
     // Dynamic weather snowfall coverage (branch-gated: 0 ALU when uSnowCoverage <= 0.002)
     const uSnow = getSharedSnowUniforms();
@@ -710,7 +719,8 @@ export function createTerrainMaterial(
       .mul(float(1.0).sub(smoothstep(0.54, 0.86, slopeAmt)))
       .mul(smoothstep(0.46, 0.78, orgMacro))
       .mul(clamp(uProcCurvatureMoss, 0.0, 1.2))
-      .mul(float(1.0).sub(mSnowBand));
+      .mul(float(1.0).sub(mSnowBand))
+      .mul(dirtRoadPreserve);
 
     const grassPresence = clamp(
       vW0.x.add(vW1.x.mul(0.75)).add(vW2.z).sub(bankMask.mul(0.65)),

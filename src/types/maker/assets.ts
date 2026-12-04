@@ -1154,6 +1154,7 @@ export type FxEmitterPresetId =
   | 'bees'
   | 'flies'
   | 'butterflies'
+  | 'dragonflies'
   | 'moths'
   | 'fireflies'
   | 'birds'

@@ -509,6 +509,7 @@ export interface ScatterItem {
     | 'pine'
     | 'oak'
     | 'birch'
+    | 'deadTree'
     | 'rock'
     | 'flower'
     | 'plant'
@@ -519,6 +520,7 @@ export interface ScatterItem {
     | 'mushroom'
     | 'reed'
     | 'cattail'
+    | 'lilypad'
     | 'tallGrass'
     | 'custom';
   customAssetId?: string;

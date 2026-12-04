@@ -181,6 +181,7 @@ import {
   resolveHorizontalCollision,
   sampleCaveBoundsAt,
   sampleFrozenWaterIceSurfaceY,
+  getEntitySpawnGroundY,
   sampleLevelHeight,
   sampleSideScrollerSurfaceAtY,
   sampleTerrainLayer,
@@ -3871,7 +3872,7 @@ export const PlayModeView: React.FC<{ store: MakerStore }> = ({ store }) => {
         const wy =
           caveSpawnBounds && caveSpawnBounds.inside
             ? caveSpawnBounds.floorY
-            : sampleLevelHeight(activeLevel, wx, wz);
+            : getEntitySpawnGroundY(activeLevel, ent, wx, wz);
         const extraY = ent.kind === 'platform' ? PlatformMotion.hover(ent.platformPreset) : 0;
         const elevY = ent.elevationY ?? 0;
         const treeRootSink =

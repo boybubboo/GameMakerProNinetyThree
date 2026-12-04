@@ -1668,7 +1668,7 @@ export function buildRpgCustomPropOrBuildingMesh(entity: LevelEntity): THREE.Gro
     return root;
   }
 
-  // 14. Chamfered Ashlar Stone Arch Bridge (15m Z-span across Nottingham River)
+  // 14. Chamfered Ashlar Stone Arch Bridge (15m Z-span flush with riverbanks)
   if (isStoneArchBridgeEntity(entity)) {
     const atlas = getTerrainTextureAtlas();
     const ashlarMat = new THREE.MeshStandardMaterial({
@@ -1681,25 +1681,25 @@ export function buildRpgCustomPropOrBuildingMesh(entity: LevelEntity): THREE.Gro
     const halfWidth = 2.08;
     const segs = 16;
 
-    // Arched stone voussoir deck segments & wing piers reaching into riverbed
+    // Arched stone voussoir deck segments sitting flush with terrain at both ends
     for (let i = 0; i < segs; i++) {
       const z0 = -halfSpan + (i / segs) * (halfSpan * 2);
       const z1 = -halfSpan + ((i + 1) / segs) * (halfSpan * 2);
       const zm = (z0 + z1) * 0.5;
       const u = Math.min(1, Math.abs(zm) / halfSpan);
-      const camber = (1 - u * u) * 1.12;
-      const deckY = 0.24 + camber;
+      const camber = (1 - u * u) * 0.96;
+      const deckY = 0.02 + camber;
       const segLen = (halfSpan * 2) / segs + 0.08;
-      const tiltX = ((u * 2.24) / halfSpan) * (zm >= 0 ? 1 : -1);
+      const tiltX = ((u * 1.92) / halfSpan) * (zm >= 0 ? 1 : -1);
 
-      const deckSlab = new THREE.Mesh(new THREE.BoxGeometry(halfWidth * 2, 0.42, segLen), ashlarMat);
-      deckSlab.position.set(0, deckY - 0.16, zm);
+      const deckSlab = new THREE.Mesh(new THREE.BoxGeometry(halfWidth * 2, 0.34, segLen), ashlarMat);
+      deckSlab.position.set(0, deckY - 0.17, zm);
       deckSlab.rotation.x = tiltX;
       deckSlab.castShadow = true;
       deckSlab.receiveShadow = true;
       root.add(deckSlab);
 
-      // Chamfered stone parapets along left and right edge matching terrain.ts colliders
+      // Chamfered stone parapets along left and right edges matching terrain colliders
       for (const sideX of [-halfWidth + 0.16, halfWidth - 0.16]) {
         const parapet = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.72, segLen), ashlarMat);
         parapet.position.set(sideX, deckY + 0.34, zm);
@@ -1712,26 +1712,36 @@ export function buildRpgCustomPropOrBuildingMesh(entity: LevelEntity): THREE.Gro
       }
     }
 
-    // Heavy Stone Riverbank Abutment Piers anchoring both ends down into the banks
-    for (const endZ of [-halfSpan + 0.85, halfSpan - 0.85]) {
-      const pier = new THREE.Mesh(new THREE.BoxGeometry(halfWidth * 2 + 0.45, 3.2, 2.2), darkStoneMat);
-      pier.position.set(0, -1.35, endZ);
+    // Gently sloped stone approach thresholds blending flush into dirt road approaches
+    for (const endDir of [-1, 1]) {
+      const ramp = new THREE.Mesh(new THREE.BoxGeometry(halfWidth * 2 + 0.16, 0.28, 1.45), ashlarMat);
+      ramp.position.set(0, -0.22, endDir * (halfSpan + 0.55));
+      ramp.rotation.x = endDir * 0.22;
+      ramp.castShadow = true;
+      ramp.receiveShadow = true;
+      root.add(ramp);
+    }
+
+    // Heavy Stone Riverbank Abutment Piers tucked completely below the approach deck into banks
+    for (const endZ of [-halfSpan + 0.95, halfSpan - 0.95]) {
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(halfWidth * 2 + 0.36, 3.0, 2.0), darkStoneMat);
+      pier.position.set(0, -1.54, endZ);
       pier.castShadow = true;
       pier.receiveShadow = true;
       root.add(pier);
     }
 
-    // 4 Carved Stone Entry Bollards with Warm Iron Lanterns at bridge corners
+    // 4 Carved Stone Entry Bollards with Warm Iron Lanterns flanking the open walkways
     const ironMat = new THREE.MeshStandardMaterial({ color: '#27272A', roughness: 0.38, metalness: 0.78 });
     for (const endZ of [-halfSpan + 0.4, halfSpan - 0.4]) {
-      for (const sideX of [-halfWidth + 0.14, halfWidth - 0.14]) {
-        const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 1.32, 6), ashlarMat);
-        bollard.position.set(sideX, 0.82, endZ);
+      for (const sideX of [-halfWidth + 0.04, halfWidth - 0.04]) {
+        const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 1.32, 6), ashlarMat);
+        bollard.position.set(sideX, 0.62, endZ);
         bollard.castShadow = true;
         const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.26, 6), warmGlowMat);
-        lantern.position.set(sideX, 1.58, endZ);
+        lantern.position.set(sideX, 1.38, endZ);
         const cap = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.14, 6), ironMat);
-        cap.position.set(sideX, 1.76, endZ);
+        cap.position.set(sideX, 1.56, endZ);
         root.add(bollard, lantern, cap);
       }
     }

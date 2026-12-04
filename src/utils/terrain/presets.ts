@@ -169,11 +169,12 @@ function carveRoadCorridor(
   outerHalfW: number,
   layerIdx: number,
   recessDepth = 0.28,
-  minSafeHeight = IslandTerrain.waterLevel + 0.55
+  minSafeHeight = IslandTerrain.waterLevel + 0.55,
+  terrainSize = IslandTerrain.gridSize,
+  worldRadius = IslandTerrain.radius
 ) {
-  const size = IslandTerrain.gridSize;
+  const size = terrainSize;
   const width = size + 1;
-  const worldRadius = IslandTerrain.radius;
   const step = (2 * worldRadius) / size;
   for (let row = 0; row < width; row++) {
     for (let col = 0; col < width; col++) {
@@ -205,11 +206,12 @@ function levelPlazaCircle(
   flatRadius: number,
   blendRadius: number,
   targetH: number,
-  layerIdx?: number
+  layerIdx?: number,
+  terrainSize = IslandTerrain.gridSize,
+  worldRadius = IslandTerrain.radius
 ) {
-  const size = IslandTerrain.gridSize;
+  const size = terrainSize;
   const width = size + 1;
-  const worldRadius = IslandTerrain.radius;
   const step = (2 * worldRadius) / size;
   for (let row = 0; row < width; row++) {
     for (let col = 0; col < width; col++) {
@@ -237,11 +239,12 @@ function carveLakeBasin(
   cz: number,
   rx: number,
   rz: number,
-  bedHeight: number
+  bedHeight: number,
+  terrainSize = IslandTerrain.gridSize,
+  worldRadius = IslandTerrain.radius
 ) {
-  const size = IslandTerrain.gridSize;
+  const size = terrainSize;
   const width = size + 1;
-  const worldRadius = IslandTerrain.radius;
   const step = (2 * worldRadius) / size;
   for (let row = 0; row < width; row++) {
     for (let col = 0; col < width; col++) {
@@ -406,6 +409,8 @@ export function createBuddiesTerrain(): TerrainData {
 export function applyRiverhavenVillageToTerrain(base: TerrainData): TerrainData {
   const heights = base.heights.slice();
   const layers = base.layers.slice();
+  const terrainSize = base.size;
+  const terrainRadius = getTerrainRadius(base);
 
   // Safe plaza leveling that never fills in the meandering river channel
   const levelDryPad = (
@@ -417,9 +422,9 @@ export function applyRiverhavenVillageToTerrain(base: TerrainData): TerrainData 
     layerIdx?: number,
     minRiverDist = 6.2
   ) => {
-    const size = IslandTerrain.gridSize;
+    const size = terrainSize;
     const width = size + 1;
-    const worldRadius = IslandTerrain.radius;
+    const worldRadius = terrainRadius;
     const step = (2 * worldRadius) / size;
     for (let row = 0; row < width; row++) {
       for (let col = 0; col < width; col++) {
@@ -459,9 +464,9 @@ export function applyRiverhavenVillageToTerrain(base: TerrainData): TerrainData 
   levelDryPad(12, 56, 5.0, 9.2, 1.4, 0);   // Mercantile Store
   levelDryPad(4, 46, 5.2, 9.2, 1.38, 0);   // Apothecary & Herbalist
 
-  // Riverfront industry & timber yard pads
-  levelDryPad(-1, 29, 4.6, 8.2, 1.32, 6, 5.4);    // Watermill & Grain Silo south bank
-  levelDryPad(-7, 26, 3.8, 7.2, 1.34, 0, 5.8);    // Grain Silo mound
+  // Riverfront industry & timber yard pads (Watermill high & dry on south bank, Silo beside it)
+  levelDryPad(-1.5, 36.5, 4.8, 8.4, 1.38, 6, 5.8); // Watermill & rotating wheel on dry bank
+  levelDryPad(-6.6, 40.2, 3.4, 6.4, 1.38, 0, 6.2); // Grain Silo courtyard mound
   levelDryPad(-18, 14.5, 4.8, 8.2, 1.24, 6, 5.4); // Boathouse south riverbank
   levelDryPad(-36, 26, 6.5, 11.2, 1.42, 6);       // Lumber Mill & Chopping Yard
 
@@ -476,15 +481,26 @@ export function applyRiverhavenVillageToTerrain(base: TerrainData): TerrainData 
   // 2. Carve organic packed-dirt village streets & country lanes connecting every district
   const mainApproachRoad = samplePolylineSpline(
     [
-      [-92, 82],
-      [-64, 68],
+      [-106, 84],
+      [-92, 78],
+      [-80, 72],
+      [-62, 66],
       [-40, 58],
       [-26, 56],
       [-10, 54],
       [6, 51],
       [10.8, 44.7],
     ],
-    140
+    180
+  );
+  const eastBridgeVillageRoad = samplePolylineSpline(
+    [
+      [6, 51],
+      [18, 56],
+      [34, 58],
+      [48.3, 57.5],
+    ],
+    90
   );
   const northBankRoad = samplePolylineSpline(
     [
@@ -495,6 +511,14 @@ export function applyRiverhavenVillageToTerrain(base: TerrainData): TerrainData 
       [34, -2],
     ],
     100
+  );
+  const northBridgeLinkRoad = samplePolylineSpline(
+    [
+      [26, 26],
+      [35, 34],
+      [43.7, 41.0],
+    ],
+    65
   );
   const southShopLoop = samplePolylineSpline(
     [
@@ -511,8 +535,8 @@ export function applyRiverhavenVillageToTerrain(base: TerrainData): TerrainData 
     [
       [-10, 54],
       [-11, 41],
-      [-11, 34],
-      [-5, 30],
+      [-6.6, 40.2],
+      [-2.5, 38.8],
     ],
     70
   );
@@ -527,11 +551,13 @@ export function applyRiverhavenVillageToTerrain(base: TerrainData): TerrainData 
     95
   );
 
-  carveRoadCorridor(heights, layers, mainApproachRoad, 2.15, 4.1, 6, 0.14);
-  carveRoadCorridor(heights, layers, northBankRoad, 1.9, 3.6, 6, 0.14);
-  carveRoadCorridor(heights, layers, southShopLoop, 1.85, 3.5, 6, 0.12);
-  carveRoadCorridor(heights, layers, riverAndMillLane, 1.75, 3.4, 6, 0.12);
-  carveRoadCorridor(heights, layers, lumberAndBoatLane, 1.8, 3.5, 6, 0.14);
+  carveRoadCorridor(heights, layers, mainApproachRoad, 2.35, 4.4, 6, 0.14, IslandTerrain.waterLevel + 0.55, terrainSize, terrainRadius);
+  carveRoadCorridor(heights, layers, eastBridgeVillageRoad, 2.3, 4.3, 6, 0.14, IslandTerrain.waterLevel + 0.55, terrainSize, terrainRadius);
+  carveRoadCorridor(heights, layers, northBankRoad, 2.15, 4.0, 6, 0.14, IslandTerrain.waterLevel + 0.55, terrainSize, terrainRadius);
+  carveRoadCorridor(heights, layers, northBridgeLinkRoad, 2.1, 3.9, 6, 0.12, IslandTerrain.waterLevel + 0.55, terrainSize, terrainRadius);
+  carveRoadCorridor(heights, layers, southShopLoop, 2.0, 3.8, 6, 0.12, IslandTerrain.waterLevel + 0.55, terrainSize, terrainRadius);
+  carveRoadCorridor(heights, layers, riverAndMillLane, 1.95, 3.6, 6, 0.12, IslandTerrain.waterLevel + 0.55, terrainSize, terrainRadius);
+  carveRoadCorridor(heights, layers, lumberAndBoatLane, 2.0, 3.8, 6, 0.14, IslandTerrain.waterLevel + 0.55, terrainSize, terrainRadius);
 
   // Re-stamp cobblestone center over Town Square after road grading
   levelDryPad(-10, 54, 6.4, 9.2, 1.38, 5);
@@ -550,25 +576,46 @@ export function applyRiverhavenVillageToTerrain(base: TerrainData): TerrainData 
     [15, 68, 7.8, 6.0],     // Bank
     [12, 56, 7.4, 5.6],     // Mercantile
     [4, 46, 7.6, 5.8],      // Apothecary
-    [-1, 29, 7.0, 5.2],     // Watermill
-    [-7, 26, 5.6, 4.2],     // Grain Silo
+    [-1.5, 36.5, 7.2, 5.4], // Watermill (relocated to dry land)
+    [-6.6, 40.2, 5.4, 4.0], // Grain Silo
     [-18, 14.5, 7.5, 5.8],  // Boathouse
     [-14, 10.2, 5.8, 4.6],  // River Dock
     [-36, 26, 9.2, 7.2],    // Lumber Mill
     [16, 39, 10.5, 8.8],    // Covered Bridge & approaches
+    [46, 49.2, 11.2, 9.0],  // East Stone Arch Bridge & approaches
     [30, 22, 12.2, 10.2],   // Orchard & Gardens
     [34, -2, 13.2, 10.8],   // Livestock Pastures
   ];
 
-  const allRoads = [mainApproachRoad, northBankRoad, southShopLoop, riverAndMillLane, lumberAndBoatLane];
+  const allRoads = [
+    mainApproachRoad,
+    eastBridgeVillageRoad,
+    northBankRoad,
+    northBridgeLinkRoad,
+    southShopLoop,
+    riverAndMillLane,
+    lumberAndBoatLane,
+  ];
   const clearedScatter = base.scatter.filter((item) => {
     const isTree =
-      item.kind === 'tree' || item.kind === 'pine' || item.kind === 'oak' || item.kind === 'birch';
+      item.kind === 'tree' ||
+      item.kind === 'pine' ||
+      item.kind === 'oak' ||
+      item.kind === 'birch' ||
+      item.kind === 'deadTree';
+    const isRoadDetail =
+      (item.kind === 'rock' && item.rockClass === 'pebble') ||
+      ((item.kind === 'tallGrass' || item.kind === 'flower' || item.kind === 'fern') &&
+        Math.hypot(item.x + 10, item.z - 54) > 14.5);
     for (const [cx, cz, tr, fr] of clearCircles) {
-      if (Math.hypot(item.x - cx, item.z - cz) < (isTree ? tr : fr)) return false;
+      if (Math.hypot(item.x - cx, item.z - cz) < (isTree ? tr : isRoadDetail ? Math.min(4.2, fr) : fr)) {
+        return false;
+      }
     }
     for (const road of allRoads) {
-      if (distToSpline(road, item.x, item.z) < (isTree ? 4.4 : 2.3)) return false;
+      if (distToSpline(road, item.x, item.z) < (isTree ? 4.6 : isRoadDetail ? 0.0 : 2.3)) {
+        return false;
+      }
     }
     return true;
   });
@@ -664,29 +711,1188 @@ export function applyRiverhavenVillageToTerrain(base: TerrainData): TerrainData 
 }
 
 export function createFloatingIslandTerrain(): TerrainData {
-  const base = createInitialTerrain();
-  const heights = base.heights.slice();
-  const layers = base.layers.slice();
+  const size = 400;
+  const worldRadius = 640;
+  const width = size + 1;
+  const step = (2 * worldRadius) / size;
+  const heights = new Array<number>(width * width).fill(0);
+  const layers = new Array<number>(width * width).fill(0);
 
-  // Central sky-shrine flat plateau + eastern crescent cove lagoon
-  levelPlazaCircle(heights, layers, 0, 0, 12, 20, 2.6, 5);
-  carveLakeBasin(heights, layers, 64, 58, 24, 18, IslandTerrain.waterLevel - 1.9);
-  levelPlazaCircle(heights, layers, -98, 86, 9, 14, 1.35, 0);
-  levelPlazaCircle(heights, layers, 112, -74, 11, 18, 2.8, 5);
+  // Deterministic multi-octave BotW-style value noise helpers
+  const hash2 = (x: number, z: number): number => {
+    const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
+    return s - Math.floor(s);
+  };
+  const vNoise = (x: number, z: number): number => {
+    const ix = Math.floor(x);
+    const iz = Math.floor(z);
+    const fx = x - ix;
+    const fz = z - iz;
+    const ux = fx * fx * (3 - 2 * fx);
+    const uz = fz * fz * (3 - 2 * fz);
+    const a = hash2(ix, iz);
+    const b = hash2(ix + 1, iz);
+    const c = hash2(ix, iz + 1);
+    const d = hash2(ix + 1, iz + 1);
+    return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+  };
+  const fbm = (x: number, z: number, octaves = 4): number => {
+    let val = 0;
+    let amp = 0.5;
+    let freq = 1;
+    for (let o = 0; o < octaves; o++) {
+      val += (vNoise(x * freq, z * freq) * 2 - 1) * amp;
+      freq *= 2.04;
+      amp *= 0.5;
+    }
+    return val;
+  };
+  const ridgedFbm = (x: number, z: number, octaves = 4): number => {
+    let sum = 0;
+    let amp = 0.55;
+    let freq = 1;
+    let weight = 1;
+    for (let o = 0; o < octaves; o++) {
+      let n = 1 - Math.abs(vNoise(x * freq, z * freq) * 2 - 1);
+      n = n * n * weight;
+      weight = Math.max(0.15, Math.min(1, n * 1.45));
+      sum += n * amp;
+      freq *= 2.12;
+      amp *= 0.5;
+    }
+    return sum;
+  };
 
-  const filtered = base.scatter.filter((item) => {
-    if (Math.hypot(item.x, item.z) < 11.5) return false;
-    if (Math.hypot((item.x - 64) / 25, (item.z - 58) / 19) < 1.05) return false;
-    if (Math.hypot(item.x - 112, item.z - -74) < 10.5) return false;
-    return true;
+  // Regional geometry constants
+  const lakeCx = 272;
+  const lakeCz = -195;
+  const lakeRx = 112;
+  const lakeRz = 88;
+  const lakeWaterY = IslandTerrain.waterLevel + 0.22; // -1.43m emerald alpine surface
+
+  const pondCx = 235;
+  const pondCz = 215;
+  const pondRx = 34;
+  const pondRz = 27;
+  const pondWaterY = IslandTerrain.waterLevel + 2.35; // +0.70m tranquil hillside spring pond
+
+  const swampCx = -380;
+  const swampCz = 225;
+  const swampPools: { cx: number; cz: number; rx: number; rz: number }[] = [
+    { cx: -395, cz: 282, rx: 32, rz: 24 },
+    { cx: -318, cz: 192, rx: 28, rz: 22 },
+    { cx: -432, cz: 145, rx: 26, rz: 20 },
+  ];
+  const swampWaterY = IslandTerrain.waterLevel + 0.14; // -1.51m murky dark bog water
+
+  // Extended winding west & northeast river extensions connecting IslandRiver to sea cove & lake valley
+  const islandRiverCenterZ = (x: number): number =>
+    Math.sin(x * 0.036) * 32 + Math.cos(x * 0.017) * 16 + 6;
+  const getFullRiverCenterZ = (vx: number): number => {
+    if (vx >= -164 && vx <= 164) return islandRiverCenterZ(vx);
+    if (vx < -164) {
+      const dx = vx + 164;
+      return islandRiverCenterZ(-164) - dx * 0.24 + Math.sin(dx * 0.025) * 14;
+    }
+    const dx = vx - 164;
+    return islandRiverCenterZ(164) - dx * 0.55 + Math.cos(dx * 0.022) * 18;
+  };
+  const getFullRiverDist = (vx: number, vz: number): number => {
+    if (vx >= -162 && vx <= 162) return IslandRiver.distanceTo(vx, vz);
+    if (vx < -280 || vx > 250) return 999;
+    return Math.abs(vz - getFullRiverCenterZ(vx)) * 0.88;
+  };
+
+  // Complete BotW open-world dirt road network linking Hero Start -> Cavern -> Riverhaven -> Bridges -> every biome & Titanspine Peak!
+  const heroToTownRoadPts: [number, number][] = [
+    [-106, 84], // Hero Start & Skipper's Glade
+    [-92, 78],
+    [-80, 72],  // Past Shadowrock Cavern entrance trail
+    [-62, 66],  // Wildflower fork
+    [-40, 58],  // Riverhaven Entrance Arch
+  ];
+  const heroToTownRoad = samplePolylineSpline(heroToTownRoadPts, 100);
+
+  const lakeRoadPts: [number, number][] = [
+    [43.7, 41.0], // North abutment of East Stone Arch Bridge
+    [56, 26],
+    [78, 6],
+    [108, -28],
+    [132, -88],
+    [146, -148], // Lakeside Cabin Cottage & Azure Pine Lake Cove
+  ];
+  const lakeRoad = samplePolylineSpline(lakeRoadPts, 150);
+
+  const pondRoadPts: [number, number][] = [
+    [48.3, 57.5], // South abutment of East Stone Arch Bridge
+    [82, 86],
+    [132, 138],
+    [182, 184],
+    [194, 194], // Pondside Glade Cottage & Whispering Lilypond
+  ];
+  const pondRoad = samplePolylineSpline(pondRoadPts, 145);
+
+  const downsRoadPts: [number, number][] = [
+    [-62, 66],
+    [-68, 128],
+    [-72, 202],
+    [-72, 258], // Meadowbrook Thatch Cottage in Wildflower Downs
+    [-12, 314],
+    [70, 342], // Southern Sea-Bluff Cottage
+  ];
+  const downsRoad = samplePolylineSpline(downsRoadPts, 170);
+
+  const westBridgeSouthPts: [number, number][] = [
+    [-106, 84],
+    [-126, 62],
+    [-136, 46],
+    [-144.1, 32.0], // South abutment of West Creek Stone Arch Bridge (-140, 24.7)
+  ];
+  const westBridgeNorthPts: [number, number][] = [
+    [-135.9, 17.4], // North abutment of West Creek Stone Arch Bridge
+    [-124, -18],
+    [-104, -76],
+    [-68, -135],
+    [10, -162],
+    [64, -172], // Joins North Mountain Approach Road
+  ];
+  const westBridgeRoad = [
+    ...samplePolylineSpline(westBridgeSouthPts, 85),
+    ...samplePolylineSpline(westBridgeNorthPts, 150),
+  ];
+
+  const swampTrailPts: [number, number][] = [
+    [-126, 62], // Forks cleanly southwest from Hero -> West Bridge trail
+    [-182, 96],
+    [-242, 134],
+    [-298, 172],
+    [-350, 218],
+    [-374, 236], // Witch Morgana's Dark Hollow Cottage
+  ];
+  const swampTrail = samplePolylineSpline(swampTrailPts, 170);
+
+  const mountainApproachPts: [number, number][] = [
+    [78, 6], // Forks north off Azure Pine Lake Road
+    [72, -55],
+    [64, -125],
+    [64, -195],
+    [74, -210], // Alpine Overlook Sky Lift base
+    [88, -248],
+    [95, -265], // Smoothly feeds base of Titanspine Spiral Road!
+  ];
+  const mountainApproachRoad = samplePolylineSpline(mountainApproachPts, 165);
+
+  // Titanspine Peak (-45, -345) Spiral Mountain Road — 1.65 gentle switchback turns climbing to the summit overlook!
+  const spiralPeakX = -45;
+  const spiralPeakZ = -345;
+  const spiralRx0 = 179.3;
+  const spiralRz0 = 128.06;
+  const spiralTheta0 = Math.atan2(80 / spiralRz0, 140 / spiralRx0);
+  const mountainSpiralPts: [number, number][] = [];
+  const spiralControlCount = 56;
+  for (let i = 0; i <= spiralControlCount; i++) {
+    const t = i / spiralControlCount;
+    const ang = spiralTheta0 + t * Math.PI * 2 * 1.65;
+    const shrinkX = 1 - 0.93 * t;
+    const shrinkZ = 1 - 0.92 * t;
+    mountainSpiralPts.push([
+      Math.round((spiralPeakX + Math.cos(ang) * spiralRx0 * shrinkX) * 100) / 100,
+      Math.round((spiralPeakZ + Math.sin(ang) * spiralRz0 * shrinkZ) * 100) / 100,
+    ]);
+  }
+  const mountainSpiralRoad = samplePolylineSpline(mountainSpiralPts, 260);
+
+  // 1. Sculpt organic continent topography across 640m radius
+  for (let row = 0; row < width; row++) {
+    for (let col = 0; col < width; col++) {
+      const vx = -worldRadius + col * step;
+      const vz = -worldRadius + row * step;
+      const idx = row * width + col;
+
+      const rad = Math.hypot(vx, vz);
+      const ang = Math.atan2(vz, vx);
+      // Natural coves, headlands & peninsulas near full 640m radius
+      const coastRadius =
+        595 +
+        Math.sin(ang * 3 + 0.4) * 18 +
+        Math.cos(ang * 5 - 1.1) * 12 +
+        Math.sin(ang * 9 + 0.7) * 6;
+      const coastRatio = rad / coastRadius;
+
+      // Rolling natural terrain baseline
+      const macroRoll =
+        fbm(vx * 0.0048 + 4.1, vz * 0.0048 - 2.3, 4) * 6.8 +
+        fbm(vx * 0.014 - 1.7, vz * 0.014 + 3.4, 3) * 2.2;
+      let h = 2.6 + macroRoll;
+      let layer = 0;
+
+      // Blend down smoothly toward Riverhaven central river basin around (-10, 50)
+      const hubDist = Math.hypot(vx + 6, vz - 46);
+      if (hubDist < 128) {
+        const w = 1 - quinticSmooth(Math.max(0, (hubDist - 62) / 66));
+        const valleyH = 1.42 + fbm(vx * 0.016, vz * 0.016, 2) * 0.45;
+        h = h * (1 - w) + valleyH * w;
+      }
+
+      // Colossal Northern Alpine Mountain Range (z < -95) dwarfing the landscape!
+      if (vz < -45) {
+        const northEnvelope = quinticSmooth(Math.min(1, (-45 - vz) / 170));
+        const eastWestFade = 1 - quinticSmooth(Math.max(0, (Math.abs(vx + 30) - 380) / 180));
+        // Multi-peak spine: Titanspine (-45,-340), Frostcrest (-295,-275), Pinecrest (165,-365)
+        const p1 = Math.exp(-((vx + 45) ** 2 / 29000 + (vz + 345) ** 2 / 18000)) * 84;
+        const p2 = Math.exp(-((vx + 295) ** 2 / 22000 + (vz + 275) ** 2 / 16000)) * 68;
+        const p3 = Math.exp(-((vx - 165) ** 2 / 20000 + (vz + 365) ** 2 / 15000)) * 64;
+        const spine = Math.exp(-((vz + 325 + Math.sin(vx * 0.009) * 42) ** 2) / 14500) * 34;
+        const ridgeDetail = ridgedFbm(vx * 0.0065 + 7.2, vz * 0.0065 - 3.8, 4);
+        const ridgeSculpt = 0.56 + ridgeDetail * 0.72;
+        const mountainAdd =
+          (p1 + p2 * 0.92 + p3 * 0.9 + spine) * northEnvelope * eastWestFade * ridgeSculpt;
+        // Keep the Grand Conifer Lake valley open east of x = 135, z > -295
+        const lakeDropMask =
+          1 -
+          0.92 *
+            (1 -
+              quinticSmooth(
+                Math.min(1, Math.hypot((vx - lakeCx) / (lakeRx + 55), (vz - lakeCz) / (lakeRz + 45)))
+              ));
+        h += mountainAdd * Math.max(0.08, lakeDropMask);
+      }
+
+      // Southern foothill shoulder cradling Shadowrock Cavern at (-80, 67)
+      const dCaveHill = Math.hypot((vx + 86) / 42, (vz - 50) / 34);
+      if (dCaveHill < 1.25) {
+        const cw = 1 - quinticSmooth(Math.max(0, (dCaveHill - 0.35) / 0.9));
+        h = h * (1 - cw * 0.7) + (14.5 + ridgedFbm(vx * 0.03, vz * 0.03, 3) * 5.2) * (cw * 0.7);
+      }
+
+      // Wildflower Downs (South-Central & South-West rolling sunlit meadows)
+      const dDowns = Math.hypot((vx + 20) / 195, (vz - 285) / 165);
+      if (dDowns < 1.15) {
+        const dw = 1 - quinticSmooth(Math.max(0, (dDowns - 0.3) / 0.85));
+        const gentleDowns =
+          3.4 +
+          Math.sin(vx * 0.015 + 0.5) * 1.65 +
+          Math.cos(vz * 0.018 - 0.4) * 1.45 +
+          fbm(vx * 0.025, vz * 0.025, 3) * 1.2;
+        h = h * (1 - dw * 0.78) + gentleDowns * (dw * 0.78);
+      }
+
+      // Far West Spooky Swamp Basin & Hummocks
+      const dSwamp = Math.hypot((vx - swampCx) / 170, (vz - swampCz) / 195);
+      if (dSwamp < 1.15) {
+        const sw = 1 - quinticSmooth(Math.max(0, (dSwamp - 0.35) / 0.8));
+        // Undulating mossy swamp hummocks weaving around murky low ground
+        const hummock =
+          -0.25 +
+          fbm(vx * 0.026 + 9.4, vz * 0.026 - 5.1, 3) * 1.55 +
+          Math.sin(vx * 0.045) * Math.cos(vz * 0.042) * 0.55;
+        h = h * (1 - sw) + hummock * sw;
+        if (sw > 0.45) {
+          layer = h < -0.65 ? 8 : 4; // dark clumpy mud & damp swamp moss
+        }
+      }
+
+      // Carve Spooky Swamp Murky Bayou Pools (below swampWaterY = -1.51m)
+      for (const sp of swampPools) {
+        const u = Math.hypot((vx - sp.cx) / sp.rx, (vz - sp.cz) / sp.rz);
+        const wNoise = fbm(vx * 0.07, vz * 0.07, 2) * 0.16;
+        const uu = u + wNoise;
+        if (uu < 1.38) {
+          if (uu < 0.75) {
+            h = swampWaterY - 1.15;
+            layer = 8;
+          } else {
+            const bt = quinticSmooth((uu - 0.75) / (1.38 - 0.75));
+            h = (swampWaterY - 1.15) * (1 - bt) + h * bt;
+            layer = bt < 0.55 ? 8 : 4;
+          }
+        }
+      }
+
+      // North-East Grand Conifer Lake & Central Island
+      const lakeAng = Math.atan2(vz - lakeCz, vx - lakeCx);
+      const lakeShoreWobble =
+        1 + 0.14 * Math.sin(lakeAng * 3 + 0.8) + 0.08 * Math.cos(lakeAng * 5 - 1.4);
+      const uLake = Math.hypot(
+        (vx - lakeCx) / (lakeRx * lakeShoreWobble),
+        (vz - lakeCz) / (lakeRz * lakeShoreWobble)
+      );
+      if (uLake < 1.38) {
+        const dIsland = Math.hypot((vx - lakeCx) / 28, (vz - lakeCz) / 23);
+        const islWobble = 1 + 0.12 * Math.sin(lakeAng * 4 - 0.5);
+        const uIsl = dIsland / islWobble;
+        const sandbarBlend =
+          vx < lakeCx - 20 && vx > lakeCx - lakeRx * 0.95 && Math.abs(vz - lakeCz) < 12
+            ? Math.exp(-((vz - lakeCz) ** 2) / 52) * 2.15
+            : 0;
+        const deepBedY = lakeWaterY - 3.6 + sandbarBlend;
+        if (uIsl < 1.18) {
+          // Central Pine Island rising proudly from the middle of the lake!
+          if (uIsl < 0.62) {
+            h = 5.4 + fbm(vx * 0.08, vz * 0.08, 3) * 1.9;
+            layer = 4;
+          } else {
+            const it = quinticSmooth((uIsl - 0.62) / (1.18 - 0.62));
+            h = (5.4 + fbm(vx * 0.08, vz * 0.08, 3) * 1.4) * (1 - it) + deepBedY * it;
+            layer = it > 0.68 ? 1 : 0;
+          }
+        } else if (uLake < 0.82) {
+          h = deepBedY;
+          layer = 1;
+        } else {
+          const lt = quinticSmooth((uLake - 0.82) / (1.38 - 0.82));
+          h = deepBedY * (1 - lt) + Math.max(h, lakeWaterY + 1.8) * lt;
+          if (lt < 0.42) layer = 1;
+          else if (lt < 0.72) layer = 4;
+        }
+      }
+
+      // South-East Serene Lilypad Pond (elevated tranquil hillside spring at +0.70m)
+      const uPond = Math.hypot((vx - pondCx) / pondRx, (vz - pondCz) / pondRz);
+      const pondWobble = uPond + fbm(vx * 0.09, vz * 0.09, 2) * 0.11;
+      if (pondWobble < 1.55) {
+        const pondBedY = pondWaterY - 1.35;
+        const rimTarget = pondWaterY + 0.95;
+        if (pondWobble < 0.74) {
+          h = pondBedY;
+          layer = 1;
+        } else if (pondWobble < 1.08) {
+          const pt = quinticSmooth((pondWobble - 0.74) / (1.08 - 0.74));
+          h = pondBedY * (1 - pt) + rimTarget * pt;
+          layer = pt < 0.45 ? 1 : 4;
+        } else {
+          const rt = quinticSmooth((pondWobble - 1.08) / (1.55 - 1.08));
+          h = rimTarget * (1 - rt) + h * rt;
+          if (rt < 0.55) layer = 4;
+        }
+      }
+
+      // Carve flowing IslandRiver channel cleanly through central valley + connect toward Lake & West cove
+      const dRiv = getFullRiverDist(vx, vz);
+      const rivHalfW = vx >= -162 && vx <= 162 ? 5.2 : 4.4;
+      if (dRiv < rivHalfW + 5.8) {
+        const rivBed = IslandTerrain.waterLevel - 1.85;
+        if (dRiv <= rivHalfW * 0.72) {
+          h = Math.min(h, rivBed);
+          layer = 1;
+        } else {
+          const rt = quinticSmooth((dRiv - rivHalfW * 0.72) / (rivHalfW + 5.8 - rivHalfW * 0.72));
+          h = rivBed * (1 - rt) + Math.max(h, IslandTerrain.waterLevel + 0.9) * rt;
+          if (rt < 0.44) layer = 1;
+          else if (rt < 0.76 && layer === 0) layer = 4;
+        }
+      }
+
+      // Organic ocean coastline falloff near 600m radius
+      if (coastRatio > 0.87) {
+        const ct = quinticSmooth(Math.min(1, (coastRatio - 0.87) / 0.14));
+        const seaBed = IslandTerrain.waterLevel - 3.3;
+        h = h * (1 - ct) + seaBed * ct;
+        if (h < IslandTerrain.waterLevel + 0.75) layer = 1;
+      }
+
+      // Natural elevation & biome splatting (snowy alpine crests, sheer rock cliffs, forest leaf-floor)
+      const rockCheck = fbm(vx * 0.04, vz * 0.04, 2) * 3.5;
+      if (h > 36 + rockCheck) {
+        layer = 3; // alpine snow
+      } else if (h > 14 + rockCheck * 0.8 && coastRatio <= 0.94) {
+        layer = 2; // rugged cliff stone
+      } else if (layer === 0) {
+        const floorNoise = fbm(vx * 0.022 + 3.1, vz * 0.022 - 1.9, 2);
+        if (vx > 110 && vz < -20 && floorNoise > 0.08) {
+          layer = 7; // conifer pine needle & leaf forest floor
+        } else if (floorNoise < -0.22) {
+          layer = 4; // mossy hollows
+        } else if (floorNoise > 0.24 && dDowns < 1.0) {
+          layer = 9; // lush vibrant wildflower meadow patches
+        }
+      }
+
+      heights[idx] = Math.round(h * 1000) / 1000;
+      layers[idx] = layer;
+    }
+  }
+
+  // 2. Grade Scenic BotW Country Roads, Bridge Abutments, Summit Overlook & Walkable Spiral Mountain Road
+  const padHeightAt = (wx: number, wz: number, fallback: number): number => {
+    const col = Math.max(0, Math.min(size, Math.round(((wx + worldRadius) / (2 * worldRadius)) * size)));
+    const row = Math.max(0, Math.min(size, Math.round(((wz + worldRadius) / (2 * worldRadius)) * size)));
+    return Math.max(IslandTerrain.waterLevel + 0.75, heights[row * width + col] ?? fallback);
+  };
+
+  // Level bridge abutments right up to the riverbank lip without filling the river channel
+  const levelBridgeAbutment = (cx: number, cz: number, targetH: number) => {
+    const stepM = (2 * worldRadius) / size;
+    const flatR = 3.2;
+    const blendR = 6.2;
+    for (let row = 0; row < width; row++) {
+      for (let col = 0; col < width; col++) {
+        const vx = -worldRadius + col * stepM;
+        const vz = -worldRadius + row * stepM;
+        const d = Math.hypot(vx - cx, vz - cz);
+        if (d > blendR) continue;
+        if (IslandRiver.distanceTo(vx, vz) < 4.9) continue;
+        const idx = row * width + col;
+        if (d <= flatR) {
+          heights[idx] = targetH;
+          layers[idx] = 6;
+        } else {
+          const s = quinticSmooth((d - flatR) / (blendR - flatR));
+          heights[idx] = targetH * (1 - s) + heights[idx] * s;
+          if (s < 0.42) layers[idx] = 6;
+        }
+      }
+    }
+  };
+
+  // Grade a smooth, flat-cross-section walkable mountain trail shelf along any steep climb spline
+  const carveGradedMountainShelf = (
+    samples: SplineSample[],
+    enforceMonotonicClimb: boolean,
+    anchorEndH?: number
+  ) => {
+    const n = samples.length;
+    if (n < 2) return;
+    const rawH = samples.map((s) => padHeightAt(s.x, s.z, 12));
+    if (anchorEndH !== undefined) rawH[n - 1] = anchorEndH;
+    // 11-tap Gaussian-style smoothing pass across sample heights
+    const smoothH = new Array<number>(n);
+    for (let i = 0; i < n; i++) {
+      let acc = 0;
+      let wSum = 0;
+      for (let k = -5; k <= 5; k++) {
+        const j = Math.max(0, Math.min(n - 1, i + k));
+        const w = 6 - Math.abs(k);
+        acc += rawH[j] * w;
+        wSum += w;
+      }
+      smoothH[i] = acc / wSum;
+    }
+    smoothH[0] = rawH[0];
+    if (anchorEndH !== undefined) smoothH[n - 1] = anchorEndH;
+    if (enforceMonotonicClimb) {
+      const targetEnd = anchorEndH ?? Math.max(...smoothH);
+      const startH = smoothH[0];
+      for (let i = 1; i < n; i++) {
+        const t = i / (n - 1);
+        const eased = startH + (targetEnd - startH) * (t * t * (3 - 2 * t));
+        const blended = smoothH[i] * 0.42 + eased * 0.58;
+        smoothH[i] = Math.max(smoothH[i - 1] + 0.02, blended);
+      }
+    }
+
+    const innerHalf = 2.55;
+    const shoulderOuter = 3.55;
+    const blendOuter = 7.4;
+    for (let row = 0; row < width; row++) {
+      for (let col = 0; col < width; col++) {
+        const vx = -worldRadius + col * step;
+        const vz = -worldRadius + row * step;
+        let bestD = Number.POSITIVE_INFINITY;
+        let bestIdx = 0;
+        for (let i = 0; i < n; i++) {
+          const d = Math.hypot(samples[i].x - vx, samples[i].z - vz);
+          if (d < bestD) {
+            bestD = d;
+            bestIdx = i;
+          }
+        }
+        if (bestD > blendOuter) continue;
+        if (IslandRiver.distanceTo(vx, vz) < 6.0) continue;
+        const idx = row * width + col;
+        const targetH = Math.max(IslandTerrain.waterLevel + 0.75, smoothH[bestIdx]);
+        if (bestD <= innerHalf) {
+          heights[idx] = targetH - 0.07;
+          layers[idx] = 6;
+        } else {
+          const s = (bestD - innerHalf) / (blendOuter - innerHalf);
+          const w = 1 - quinticSmooth(s);
+          heights[idx] = (targetH - 0.05) * w + heights[idx] * (1 - w);
+          if (bestD <= shoulderOuter) {
+            layers[idx] = bestD <= innerHalf + 0.45 ? 6 : 8;
+          }
+        }
+      }
+    }
+  };
+
+  carveRoadCorridor(heights, layers, heroToTownRoad, 2.4, 4.5, 6, 0.14, IslandTerrain.waterLevel + 0.65, size, worldRadius);
+  carveRoadCorridor(heights, layers, lakeRoad, 2.35, 4.4, 6, 0.14, IslandTerrain.waterLevel + 0.65, size, worldRadius);
+  carveRoadCorridor(heights, layers, pondRoad, 2.3, 4.3, 6, 0.12, IslandTerrain.waterLevel + 0.65, size, worldRadius);
+  carveRoadCorridor(heights, layers, downsRoad, 2.35, 4.4, 6, 0.14, IslandTerrain.waterLevel + 0.65, size, worldRadius);
+  carveRoadCorridor(heights, layers, westBridgeRoad, 2.3, 4.3, 6, 0.14, IslandTerrain.waterLevel + 0.65, size, worldRadius);
+  carveRoadCorridor(heights, layers, swampTrail, 2.15, 4.1, 8, 0.12, IslandTerrain.waterLevel + 0.35, size, worldRadius);
+  carveRoadCorridor(heights, layers, mountainApproachRoad, 2.35, 4.4, 6, 0.14, IslandTerrain.waterLevel + 0.65, size, worldRadius);
+
+  // Smoothly grade the upper mountain approach & the 1.65-turn Spiral Road all the way to Titanspine Peak!
+  const summitH = Math.max(76, padHeightAt(spiralPeakX, spiralPeakZ, 82));
+  carveGradedMountainShelf(mountainApproachRoad.slice(72), false);
+  carveGradedMountainShelf(mountainSpiralRoad, true, summitH - 0.6);
+
+  // Titanspine Peak Summit Overlook Pad (-45, -345)
+  levelPlazaCircle(heights, layers, spiralPeakX, spiralPeakZ, 8.0, 14.5, summitH, 3, size, worldRadius);
+  // Stamp dirt trail landing right at summit signpost (-42, -335)
+  levelPlazaCircle(heights, layers, -42, -335, 3.4, 6.2, summitH - 0.15, 6, size, worldRadius);
+
+  // East Stone Arch Bridge near Riverhaven (46, 49.2, rot 16) dry flush abutments
+  levelBridgeAbutment(48.3, 57.5, 1.38);
+  levelBridgeAbutment(43.7, 41.0, 1.38);
+
+  // West Creek Stone Arch Bridge (-140, 24.7, rot -29) dry flush abutments over IslandRiver
+  levelBridgeAbutment(-144.1, 32.0, 1.38);
+  levelBridgeAbutment(-135.9, 17.4, 1.38);
+
+  // Witch's Hollow pad in the Spooky Swamp (-378, 232)
+  levelPlazaCircle(heights, layers, -378, 232, 7.6, 13.5, 0.55, 4, size, worldRadius);
+  // Wildflower Downs Cottage (-72, 265)
+  levelPlazaCircle(heights, layers, -72, 265, 6.8, 12.2, padHeightAt(-72, 265, 3.2), 0, size, worldRadius);
+  // Southern Bluff Cottage (74, 345)
+  levelPlazaCircle(heights, layers, 74, 345, 6.8, 12.2, padHeightAt(74, 345, 3.5), 0, size, worldRadius);
+  // Lakeside Conifer Cottage (146, -152)
+  levelPlazaCircle(heights, layers, 146, -152, 6.8, 12.2, Math.max(1.8, padHeightAt(146, -152, 2.4)), 7, size, worldRadius);
+  // Pondside Glade Cottage (192, 198)
+  levelPlazaCircle(heights, layers, 192, 198, 6.4, 11.4, pondWaterY + 1.15, 0, size, worldRadius);
+  // Central Island Treasure Shrine Nook (272, -195)
+  levelPlazaCircle(heights, layers, lakeCx, lakeCz, 6.5, 11.5, 5.45, 5, size, worldRadius);
+  // Mountain Overlook Sky Lift Landing Nooks
+  levelPlazaCircle(heights, layers, 74, -210, 6.5, 11.5, 14.2, 6, size, worldRadius);
+  levelPlazaCircle(heights, layers, 86, -242, 7.2, 12.5, 24.5, 6, size, worldRadius);
+
+  // Carve Shadowrock Cavern accessible mouth pocket at (-80, 67)
+  for (let row = 0; row < width; row++) {
+    for (let col = 0; col < width; col++) {
+      const vx = -worldRadius + col * step;
+      const vz = -worldRadius + row * step;
+      const loc = toMountainCaveLocal(vx, vz);
+      if (loc.lz <= 10.5 && loc.lz >= -6.5 && Math.abs(loc.lx) <= 8.5) {
+        const edgeFadeX = Math.max(0, 1 - Math.abs(loc.lx) / 8.5);
+        const edgeFadeZ = loc.lz > 5.0 ? Math.max(0, 1 - (loc.lz - 5.0) / 5.5) : 1;
+        const w = Math.min(1, edgeFadeX * edgeFadeZ * 1.4);
+        const idx = row * width + col;
+        heights[idx] = heights[idx] * (1 - w) + (MountainCave.floorY - 0.14) * w;
+        if (w > 0.4) layers[idx] = 2;
+      }
+    }
+  }
+
+  // 3. Populate Rich Regional Scatter Across Every Biome
+  const scatter: ScatterItem[] = [];
+  const sampleH = (wx: number, wz: number): number => {
+    const col = Math.max(0, Math.min(size, Math.round(((wx + worldRadius) / (2 * worldRadius)) * size)));
+    const row = Math.max(0, Math.min(size, Math.round(((wz + worldRadius) / (2 * worldRadius)) * size)));
+    return heights[row * width + col] ?? 0;
+  };
+  const isNearRoad = (wx: number, wz: number, tol: number): boolean =>
+    distToSpline(heroToTownRoad, wx, wz) < tol ||
+    distToSpline(lakeRoad, wx, wz) < tol ||
+    distToSpline(pondRoad, wx, wz) < tol ||
+    distToSpline(downsRoad, wx, wz) < tol ||
+    distToSpline(westBridgeRoad, wx, wz) < tol ||
+    distToSpline(swampTrail, wx, wz) < tol ||
+    distToSpline(mountainApproachRoad, wx, wz) < tol ||
+    distToSpline(mountainSpiralRoad, wx, wz) < tol;
+
+  const isClearingPad = (wx: number, wz: number): boolean =>
+    Math.hypot(wx + 378, wz - 232) < 10.5 || // Witch's Cottage
+    Math.hypot(wx + 72, wz - 265) < 9.5 || // Wildflower Cottage
+    Math.hypot(wx - 74, wz - 345) < 9.5 || // Bluff Cottage
+    Math.hypot(wx - 146, wz + 152) < 9.5 || // Lakeside Cottage
+    Math.hypot(wx - 192, wz - 198) < 9.0 || // Pondside Cottage
+    Math.hypot(wx - 46, wz - 49.2) < 12.0 || // East Stone Arch Bridge
+    Math.hypot(wx + 140, wz - 24.7) < 12.0 || // West Creek Stone Arch Bridge
+    Math.hypot(wx + 106, wz - 84) < 8.5 || // Hero Start & Skipper clearing
+    Math.hypot(wx + 80, wz - 67) < 12.5 || // MountainCave mouth
+    Math.hypot(wx - 74, wz + 210) < 8.0 ||
+    Math.hypot(wx - 86, wz + 242) < 8.0 ||
+    Math.hypot(wx - spiralPeakX, wz - spiralPeakZ) < 12.5 || // Titanspine Summit overlook
+    (wx > -48 && wx < 52 && wz > -12 && wz < 84); // Riverhaven central town (handled by applyRiverhavenVillageToTerrain)
+
+  // Deterministic pseudo-random scatter generator (Fibonacci / golden-angle organic spacing)
+  const goldenAngle = 2.399963229728653;
+
+  // A) Grand Conifer Lake District (ultra-dense towering pine forests blanketing coves, shores & eastern ridges)
+  for (let i = 0; i < 5400; i++) {
+    const a = i * goldenAngle;
+    const dist = 34 + Math.sqrt(i / 5400) * 310;
+    const wx = lakeCx + Math.cos(a) * dist * 1.15;
+    const wz = lakeCz + Math.sin(a) * dist * 0.96;
+    if (wx < 45 || wx > 595 || wz < -555 || wz > 65) continue;
+    if (isClearingPad(wx, wz) || isNearRoad(wx, wz, 4.5) || getFullRiverDist(wx, wz) < 7.5) continue;
+    const h = sampleH(wx, wz);
+    if (h < lakeWaterY + 0.55 || h > 47) continue;
+    const groveNoise = fbm(wx * 0.014 + 1.4, wz * 0.014 - 2.8, 2);
+    const r = hash2(wx, wz);
+    // Keep only tiny scenic clearings in an otherwise deep, towering evergreen forest
+    if (groveNoise < -0.44 && r < 0.35) continue;
+    const kind: ScatterItem['kind'] =
+      r < 0.78
+        ? 'pine'
+        : r < 0.85
+        ? 'birch'
+        : r < 0.9
+        ? 'rock'
+        : r < 0.95
+        ? 'fern'
+        : r < 0.98
+        ? 'bush'
+        : 'mushroom';
+    scatter.push({
+      id: uid(),
+      kind,
+      x: wx,
+      z: wz,
+      size:
+        kind === 'pine'
+          ? 0.98 + hash2(wz, wx) * 0.88
+          : kind === 'birch'
+          ? 0.92 + hash2(wz, wx) * 0.54
+          : 0.8 + hash2(wz, wx) * 0.55,
+      rotation: (r * Math.PI * 2) % (Math.PI * 2),
+    });
+  }
+
+  // Central Conifer Island trees & boulders
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2 + 0.2;
+    const rDist = 6.2 + (i % 5) * 3.1;
+    const wx = lakeCx + Math.cos(a) * rDist;
+    const wz = lakeCz + Math.sin(a) * rDist * 0.84;
+    if (Math.hypot(wx - lakeCx, wz - lakeCz) < 5.5) continue;
+    scatter.push({
+      id: uid(),
+      kind: i % 6 === 0 ? 'rock' : i % 7 === 0 ? 'fern' : 'pine',
+      x: wx,
+      z: wz,
+      size: 0.94 + (i % 4) * 0.22,
+      rotation: a * 1.3,
+    });
+  }
+
+  // Grand Lake shoreline reeds & cattails
+  for (let i = 0; i < 84; i++) {
+    const a = (i / 84) * Math.PI * 2;
+    const wob = 1 + 0.14 * Math.sin(a * 3 + 0.8) + 0.08 * Math.cos(a * 5 - 1.4);
+    const wx = lakeCx + Math.cos(a) * (lakeRx * wob * (0.95 + (i % 3) * 0.04));
+    const wz = lakeCz + Math.sin(a) * (lakeRz * wob * (0.95 + (i % 3) * 0.04));
+    if (Math.hypot(wx - 146, wz + 152) < 12) continue;
+    scatter.push({
+      id: uid(),
+      kind: i % 2 === 0 ? 'cattail' : 'reed',
+      x: wx,
+      z: wz,
+      size: 0.9 + (i % 4) * 0.14,
+      rotation: a,
+    });
+  }
+
+  // B) South-East Serene Lilypad Pond — dense floating lilypads + lotus blooms + reeds + cattails
+  for (let i = 0; i < 72; i++) {
+    const a = i * goldenAngle;
+    const rr = 0.16 + Math.sqrt(i / 72) * 0.72;
+    const wx = pondCx + Math.cos(a) * pondRx * rr;
+    const wz = pondCz + Math.sin(a) * pondRz * rr;
+    scatter.push({
+      id: uid(),
+      kind: 'lilypad',
+      x: wx,
+      z: wz,
+      size: 0.82 + hash2(wx * 3, wz * 3) * 0.56,
+      rotation: (hash2(wz, wx) * Math.PI * 2) % (Math.PI * 2),
+    });
+  }
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    const rScale = 0.94 + (i % 3) * 0.06;
+    const wx = pondCx + Math.cos(a) * pondRx * rScale;
+    const wz = pondCz + Math.sin(a) * pondRz * rScale;
+    scatter.push({
+      id: uid(),
+      kind: i % 3 === 0 ? 'cattail' : i % 3 === 1 ? 'reed' : 'fern',
+      x: wx,
+      z: wz,
+      size: 0.92 + (i % 4) * 0.16,
+      rotation: a + 0.4,
+    });
+  }
+
+  // B2) Whispering Lilypond Glade Woods — lush dense birches, oaks & pines framing the pond & cottage
+  for (let i = 0; i < 920; i++) {
+    const a = i * goldenAngle + 0.35;
+    const dist = 31 + Math.sqrt(i / 920) * 135;
+    const wx = pondCx + Math.cos(a) * dist * 1.08;
+    const wz = pondCz + Math.sin(a) * dist * 0.98;
+    if (Math.hypot((wx - pondCx) / (pondRx + 5.0), (wz - pondCz) / (pondRz + 5.0)) < 1.0) continue;
+    if (isClearingPad(wx, wz) || isNearRoad(wx, wz, 4.2)) continue;
+    const h = sampleH(wx, wz);
+    if (h < IslandTerrain.waterLevel + 0.65 || h > 24) continue;
+    const r = hash2(wx * 1.5, wz * 1.9);
+    const kind: ScatterItem['kind'] =
+      r < 0.38 ? 'birch' : r < 0.68 ? 'oak' : r < 0.84 ? 'pine' : r < 0.92 ? 'fern' : 'berryBush';
+    scatter.push({
+      id: uid(),
+      kind,
+      x: wx,
+      z: wz,
+      size: 0.92 + hash2(wz, wx) * 0.58,
+      rotation: (r * Math.PI * 2) % (Math.PI * 2),
+    });
+  }
+
+  // C) Wildflower Downs — lush undulating meadows full of colorful flower drifts & tallGrass
+  for (let i = 0; i < 1450; i++) {
+    const a = i * goldenAngle + 0.5;
+    const dist = 24 + Math.sqrt(i / 1450) * 335;
+    const wx = -15 + Math.cos(a) * dist * 1.05;
+    const wz = 245 + Math.sin(a) * dist * 0.9;
+    if (wx < -235 || wx > 390 || wz < 75 || wz > 555) continue;
+    if (Math.hypot((wx - pondCx) / (pondRx + 6), (wz - pondCz) / (pondRz + 6)) < 1.05) continue;
+    if (isClearingPad(wx, wz) || isNearRoad(wx, wz, 4.0)) continue;
+    const h = sampleH(wx, wz);
+    if (h < IslandTerrain.waterLevel + 0.65 || h > 20) continue;
+    const r = hash2(wx * 1.7, wz * 1.3);
+    scatter.push({
+      id: uid(),
+      kind:
+        r < 0.52
+          ? 'flower'
+          : r < 0.78
+          ? 'tallGrass'
+          : r < 0.88
+          ? 'bush'
+          : 'berryBush',
+      x: wx,
+      z: wz,
+      size: 0.88 + hash2(wz, wx) * 0.48,
+      rotation: (r * Math.PI * 2) % (Math.PI * 2),
+    });
+  }
+
+  // C2) Dense Countryside Woodland Groves & Copses weaving around sunlit Wildflower Downs clearings
+  for (let i = 0; i < 2900; i++) {
+    const a = i * goldenAngle + 1.85;
+    const dist = 20 + Math.sqrt(i / 2900) * 350;
+    const wx = 10 + Math.cos(a) * dist * 1.08;
+    const wz = 250 + Math.sin(a) * dist * 0.92;
+    if (wx < -245 || wx > 440 || wz < 65 || wz > 565) continue;
+    if (Math.hypot((wx - pondCx) / (pondRx + 6), (wz - pondCz) / (pondRz + 6)) < 1.08) continue;
+    if (isClearingPad(wx, wz) || isNearRoad(wx, wz, 4.4) || getFullRiverDist(wx, wz) < 7.2) continue;
+    const h = sampleH(wx, wz);
+    if (h < IslandTerrain.waterLevel + 0.7 || h > 26) continue;
+    // Domain-modulated copses: dense wooded belts framing open flower-meadow clearings
+    const copseNoise = fbm(wx * 0.0115 - 2.3, wz * 0.0115 + 1.9, 2);
+    if (copseNoise < -0.2) continue;
+    const r = hash2(wx * 2.3, wz * 1.1);
+    const kind: ScatterItem['kind'] =
+      r < 0.44 ? 'oak' : r < 0.76 ? 'birch' : r < 0.9 ? 'pine' : r < 0.96 ? 'bush' : 'berryBush';
+    scatter.push({
+      id: uid(),
+      kind,
+      x: wx,
+      z: wz,
+      size: 0.94 + hash2(wz, wx) * 0.64,
+      rotation: (r * Math.PI * 2) % (Math.PI * 2),
+    });
+  }
+
+  // D) Far West Spooky Swamp & Witch's Hollow — thick brooding deadwood forest draped in Spanish moss
+  for (let i = 0; i < 2100; i++) {
+    const a = i * goldenAngle + 1.1;
+    const dist = 12 + Math.sqrt(i / 2100) * 245;
+    const wx = swampCx + Math.cos(a) * dist * 0.98;
+    const wz = swampCz + Math.sin(a) * dist * 1.08;
+    if (wx < -585 || wx > -190 || wz < -60 || wz > 515) continue;
+    if (isClearingPad(wx, wz) || isNearRoad(wx, wz, 4.3)) continue;
+    const h = sampleH(wx, wz);
+    if (h < swampWaterY - 0.38 || h > 13.5) continue;
+    const r = hash2(wx * 2.1, wz * 2.7);
+    const inPoolWater = h < swampWaterY - 0.12;
+    if (inPoolWater) {
+      if (r < 0.55) {
+        scatter.push({
+          id: uid(),
+          kind: r < 0.25 ? 'lilypad' : r < 0.42 ? 'reed' : 'cattail',
+          x: wx,
+          z: wz,
+          size: 0.9 + hash2(wz, wx) * 0.42,
+          rotation: (r * Math.PI * 2) % (Math.PI * 2),
+        });
+      }
+    } else {
+      scatter.push({
+        id: uid(),
+        kind:
+          r < 0.66
+            ? 'deadTree'
+            : r < 0.79
+            ? 'fern'
+            : r < 0.88
+            ? 'mushroom'
+            : r < 0.94
+            ? 'rock'
+            : 'reed',
+        x: wx,
+        z: wz,
+        size: r < 0.66 ? 0.95 + hash2(wz, wx) * 0.72 : 0.85 + hash2(wz, wx) * 0.45,
+        rotation: (r * Math.PI * 2) % (Math.PI * 2),
+      });
+    }
+  }
+
+  // E1) Colossal Northern Mountain Range — thick evergreen conifer forests blanketing ridges, flanks & alpine slopes
+  for (let i = 0; i < 3600; i++) {
+    const a = i * goldenAngle + 0.77;
+    const dist = 30 + Math.sqrt(i / 3600) * 435;
+    const wx = -90 + Math.cos(a) * dist * 1.18;
+    const wz = -270 + Math.sin(a) * dist * 0.62;
+    if (wx < -560 || wx > 215 || wz < -550 || wz > -36) continue;
+    if (isClearingPad(wx, wz) || isNearRoad(wx, wz, 4.5) || getFullRiverDist(wx, wz) < 7.5) continue;
+    const h = sampleH(wx, wz);
+    if (h < IslandTerrain.waterLevel + 0.7 || h > 48) continue;
+    const slopeNoise = fbm(wx * 0.015 + 3.1, wz * 0.015 - 1.7, 2);
+    const r = hash2(wx * 1.37, wz * 1.91);
+    if (slopeNoise < -0.46 && r < 0.35) continue;
+    const kind: ScatterItem['kind'] =
+      r < 0.84 ? 'pine' : r < 0.91 ? 'birch' : r < 0.97 ? 'rock' : 'bush';
+    scatter.push({
+      id: uid(),
+      kind,
+      x: wx,
+      z: wz,
+      size:
+        kind === 'pine'
+          ? 0.95 + hash2(wz, wx) * 0.85
+          : kind === 'birch'
+          ? 0.9 + hash2(wz, wx) * 0.48
+          : 0.82 + hash2(wz, wx) * 0.55,
+      rotation: (r * Math.PI * 2) % (Math.PI * 2),
+    });
+  }
+
+  // F1) Dense Riverhaven Oak Woods — lush storybook oak forests ringing the village & nearby bridges
+  for (let i = 0; i < 1250; i++) {
+    const a = i * goldenAngle + 1.42;
+    const dist = 44 + Math.sqrt(i / 1250) * 128;
+    const wx = -2 + Math.cos(a) * dist;
+    const wz = 42 + Math.sin(a) * dist;
+    if (isClearingPad(wx, wz) || isNearRoad(wx, wz, 4.2) || getFullRiverDist(wx, wz) < 7.2) continue;
+    const h = sampleH(wx, wz);
+    if (h < IslandTerrain.waterLevel + 0.65 || h > 24) continue;
+    const gladeNoise = fbm(wx * 0.016 - 4.1, wz * 0.016 + 2.6, 2);
+    const r = hash2(wx * 2.13, wz * 1.73);
+    if (gladeNoise < -0.4 && r < 0.4) continue;
+    const kind: ScatterItem['kind'] =
+      r < 0.72 ? 'oak' : r < 0.88 ? 'birch' : r < 0.95 ? 'bush' : 'fern';
+    scatter.push({
+      id: uid(),
+      kind,
+      x: wx,
+      z: wz,
+      size:
+        kind === 'oak' || kind === 'birch'
+          ? 0.94 + hash2(wz, wx) * 0.62
+          : 0.85 + hash2(wz, wx) * 0.45,
+      rotation: (r * Math.PI * 2) % (Math.PI * 2),
+    });
+  }
+
+  // E2) Western Woods, River Valleys & Outer Coastal Bluffs (dense mixed BotW forests across remaining landmass)
+  for (let i = 0; i < 3600; i++) {
+    const a = i * goldenAngle + 2.1;
+    const dist = 54 + Math.sqrt(i / 3600) * 530;
+    const wx = Math.cos(a) * dist;
+    const wz = Math.sin(a) * dist;
+    if (wx > 55 && wz < 58) continue; // NE lake district covered above
+    if (wx < -195 && wz > -55) continue; // Swamp covered above
+    if (wz < -38 && wx > -555 && wx < 210) continue; // Mountain range covered above
+    if (wx > -235 && wx < 420 && wz > 70 && wz < 555) continue; // Wildflower Downs covered above
+    if (Math.hypot(wx + 2, wz - 42) < 162) continue; // Village Oak Belt covered above
+    if (isClearingPad(wx, wz) || isNearRoad(wx, wz, 4.4) || getFullRiverDist(wx, wz) < 7.6) continue;
+    const h = sampleH(wx, wz);
+    if (h < IslandTerrain.waterLevel + 0.6 || h > 42) continue;
+    const forestNoise = fbm(wx * 0.011 + 5.2, wz * 0.011 - 3.7, 2);
+    const r = hash2(wx * 0.9, wz * 1.1);
+    if (forestNoise < -0.4 && r < 0.35) continue;
+    const kind: ScatterItem['kind'] =
+      h > 13.5
+        ? r < 0.78
+          ? 'pine'
+          : r < 0.9
+          ? 'birch'
+          : 'rock'
+        : r < 0.42
+        ? 'oak'
+        : r < 0.68
+        ? 'birch'
+        : r < 0.88
+        ? 'pine'
+        : r < 0.94
+        ? 'bush'
+        : r < 0.98
+        ? 'rock'
+        : 'fern';
+    scatter.push({
+      id: uid(),
+      kind,
+      x: wx,
+      z: wz,
+      size:
+        kind === 'pine' || kind === 'oak' || kind === 'birch'
+          ? 0.94 + hash2(wz, wx) * 0.68
+          : 0.84 + hash2(wz, wx) * 0.48,
+      rotation: (r * Math.PI * 2) % (Math.PI * 2),
+    });
+  }
+
+  // F2) BotW Road Details — Pebbles, Roadside Rocks, Weeds, Odd Wildflowers & Intermittent Center-Strip Grass Rows
+  const decorateBotwDirtRoad = (
+    samples: SplineSample[],
+    opts: {
+      sampleStep?: number;
+      flowerChance?: number;
+      allowCenterGrass?: boolean;
+      maxElevation?: number;
+    } = {}
+  ) => {
+    const stepN = opts.sampleStep ?? 1;
+    const flowerChance = opts.flowerChance ?? 0.22;
+    const allowCenter = opts.allowCenterGrass ?? true;
+    const maxElev = opts.maxElevation ?? 38;
+    for (let i = 2; i < samples.length - 2; i += stepN) {
+      const s = samples[i];
+      if (getFullRiverDist(s.x, s.z) < 7.6) continue;
+      if (Math.hypot(s.x + 10, s.z - 54) < 28) continue; // Keep Village center clean
+      if (Math.hypot(s.x - 46, s.z - 49.2) < 10.2) continue; // Keep East Stone Bridge clear
+      if (Math.hypot(s.x + 140, s.z - 24.7) < 10.2) continue; // Keep West Stone Bridge clear
+      if (isClearingPad(s.x, s.z)) continue;
+      const h = sampleH(s.x, s.z);
+      if (h < IslandTerrain.waterLevel + 0.35 || h > maxElev) continue;
+
+      const nx = -s.tz;
+      const nz = s.tx;
+      const r0 = hash2(s.x * 1.13, s.z * 1.71);
+      const r1 = hash2(s.x * 2.31 + 7.1, s.z * 0.93);
+      const r2 = hash2(s.x * 0.67, s.z * 2.47 - 4.3);
+
+      // 1. Intermittent small rows of grass right down the middle of worn two-track dirt roads
+      if (allowCenter && h < 28) {
+        const medianField = fbm(s.x * 0.048 + 2.1, s.z * 0.048 - 1.7, 2);
+        if (medianField > 0.14 && r0 < 0.78) {
+          const jitterLat = (r1 - 0.5) * 0.36;
+          scatter.push({
+            id: uid(),
+            kind: 'tallGrass',
+            x: s.x + nx * jitterLat,
+            z: s.z + nz * jitterLat,
+            size: 0.48 + r2 * 0.3,
+            rotation: (r0 * Math.PI * 2) % (Math.PI * 2),
+          });
+        }
+      }
+
+      // 2. Shoulder pebbles (non-blocking), roadside weeds (tallGrass/fern), odd wildflowers & occasional rocks
+      for (const side of [-1, 1]) {
+        const rs = side < 0 ? r1 : r2;
+        const rs2 = side < 0 ? r2 : r0;
+        // Pebbles tucked naturally along the edge of the dirt track
+        if (rs < 0.68) {
+          const pebOff = 1.75 + rs2 * 1.25;
+          scatter.push({
+            id: uid(),
+            kind: 'rock',
+            rockClass: 'pebble',
+            x: s.x + nx * side * pebOff + (r0 - 0.5) * 0.6,
+            z: s.z + nz * side * pebOff + (r1 - 0.5) * 0.6,
+            size: 0.18 + rs2 * 0.15,
+            rotation: (rs * Math.PI * 2) % (Math.PI * 2),
+          });
+        }
+        // Weeds, ferns & odd wildflowers along grassy verges
+        if (rs2 < 0.62) {
+          const vergeOff = 2.45 + rs * 1.45;
+          const vx = s.x + nx * side * vergeOff;
+          const vz = s.z + nz * side * vergeOff;
+          let kind: ScatterItem['kind'] = 'tallGrass';
+          if (s.x < -215 && s.z > 80) {
+            kind = rs < 0.45 ? 'fern' : rs < 0.78 ? 'tallGrass' : 'mushroom';
+          } else if (rs < flowerChance) {
+            kind = 'flower';
+          } else if (rs < flowerChance + 0.24) {
+            kind = 'fern';
+          }
+          scatter.push({
+            id: uid(),
+            kind,
+            x: vx,
+            z: vz,
+            size: kind === 'flower' ? 0.8 + rs2 * 0.35 : 0.68 + rs2 * 0.42,
+            rotation: (rs2 * Math.PI * 2) % (Math.PI * 2),
+          });
+        }
+        // Occasional small/medium boulders along outer verge or alpine bends
+        if (rs > 0.86 || (h > 14 && rs > 0.74)) {
+          const rockOff = 3.25 + rs2 * 1.1;
+          scatter.push({
+            id: uid(),
+            kind: 'rock',
+            rockClass: rs > 0.94 ? 'boulder' : 'rock',
+            x: s.x + nx * side * rockOff,
+            z: s.z + nz * side * rockOff,
+            size: 0.42 + rs2 * 0.46,
+            rotation: (r0 * Math.PI * 2) % (Math.PI * 2),
+          });
+        }
+      }
+    }
+  };
+
+  decorateBotwDirtRoad(heroToTownRoad, { flowerChance: 0.28 });
+  decorateBotwDirtRoad(lakeRoad, { flowerChance: 0.22 });
+  decorateBotwDirtRoad(pondRoad, { flowerChance: 0.34 });
+  decorateBotwDirtRoad(downsRoad, { flowerChance: 0.38 });
+  decorateBotwDirtRoad(westBridgeRoad, { flowerChance: 0.22 });
+  decorateBotwDirtRoad(swampTrail, { flowerChance: 0.08, allowCenterGrass: true });
+  decorateBotwDirtRoad(mountainApproachRoad, { flowerChance: 0.16, maxElevation: 42 });
+  decorateBotwDirtRoad(mountainSpiralRoad, {
+    sampleStep: 2,
+    flowerChance: 0.1,
+    allowCenterGrass: true,
+    maxElevation: 72,
   });
 
+  // 4. WaterBodies (Emerald Conifer Lake, Hillside Lilypad Pond, 3 Dark Swamp Bayous)
+  const waterBodies: WaterBodyConfig[] = [
+    {
+      id: 'wb-conifer-lake',
+      name: 'Azure Pine Lake',
+      kind: 'lake',
+      center: [lakeCx, lakeCz],
+      radiusX: lakeRx,
+      radiusZ: lakeRz,
+      width: 24,
+      waterLevelOffset: 0.22,
+      waterColor: '#1E828E',
+      deepMurkColor: '#0A2C3B',
+      opacity: 0.88,
+      clarity: 0.72,
+      murkiness: 0.2,
+      depth: 3.6,
+      foamAmount: 0.72,
+      waveSpeed: 0.82,
+      windRipple: 0.68,
+      flowSpeed: 0.14,
+      flowAngleDeg: 35,
+      bankSlope: 0.48,
+      bankSmoothness: 0.7,
+      shoreNoise: 0.28,
+    },
+    {
+      id: 'wb-lilypad-pond',
+      name: 'Whispering Lilypond',
+      kind: 'pond',
+      center: [pondCx, pondCz],
+      radiusX: pondRx,
+      radiusZ: pondRz,
+      width: 12,
+      waterLevelOffset: 2.35,
+      waterColor: '#2E917B',
+      deepMurkColor: '#123B32',
+      opacity: 0.84,
+      clarity: 0.78,
+      murkiness: 0.18,
+      depth: 1.5,
+      foamAmount: 0.26,
+      waveSpeed: 0.42,
+      windRipple: 0.35,
+      flowSpeed: 0.05,
+      flowAngleDeg: 0,
+      bankSlope: 0.55,
+      bankSmoothness: 0.8,
+      shoreNoise: 0.18,
+    },
+    ...swampPools.map((sp, idx): WaterBodyConfig => ({
+      id: `wb-swamp-bog-${idx + 1}`,
+      name: `Mirehollow Bog Pool ${idx + 1}`,
+      kind: 'pond',
+      center: [sp.cx, sp.cz],
+      radiusX: sp.rx,
+      radiusZ: sp.rz,
+      width: 10,
+      waterLevelOffset: 0.14,
+      waterColor: '#2E3D26',
+      deepMurkColor: '#10170C',
+      opacity: 0.94,
+      clarity: 0.14,
+      murkiness: 0.92,
+      depth: 1.4,
+      foamAmount: 0.06,
+      waveSpeed: 0.18,
+      windRipple: 0.14,
+      flowSpeed: 0.02,
+      flowAngleDeg: 180,
+      bankSlope: 0.68,
+      bankSmoothness: 0.7,
+      shoreNoise: 0.32,
+    })),
+  ];
+
+  // Store authored RoadSplines on terrain so minimap & village walkers follow every island trail
+  const toRoadSpline = (name: string, points: [number, number][], width = 4.6): RoadSpline => ({
+    id: `road-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+    name,
+    points,
+    width,
+    recessDepth: 0.14,
+    bankSlopeAngle: 0.55,
+    edgeTransition: 0.5,
+    borderScatter: 'mixed',
+    borderDensity: 0.45,
+    borderRandomness: 0.55,
+  });
+  const worldRoads: RoadSpline[] = [
+    toRoadSpline('Hero Trail to Riverhaven', heroToTownRoadPts, 4.8),
+    toRoadSpline('Azure Pine Lake Road', lakeRoadPts, 4.7),
+    toRoadSpline('Whispering Lilypond Road', pondRoadPts, 4.6),
+    toRoadSpline('Wildflower Downs Lane', downsRoadPts, 4.7),
+    toRoadSpline('West Creek Bridge Road', westBridgeSouthPts, 4.6),
+    toRoadSpline('North Foothills Road', westBridgeNorthPts, 4.6),
+    toRoadSpline('Mirehollow Swamp Trail', swampTrailPts, 4.3),
+    toRoadSpline('Titanspine Mountain Approach', mountainApproachPts, 4.7),
+    toRoadSpline('Titanspine Summit Spiral', mountainSpiralPts, 4.9),
+  ];
+
   const shapedBase: TerrainData = {
-    ...base,
+    size,
+    worldRadius,
+    freeformWorld: true,
     heights,
     layers,
-    scatter: filtered,
-    revision: base.revision + 1,
+    scatter,
+    waterBodies,
+    roads: worldRoads,
+    tallGrassPatchColor: '#7AC449',
+    mountainConfig: {
+      rockStartHeight: 14,
+      snowStartHeight: 35,
+      bandTransition: 0.35,
+      roughness: 0.72,
+      noiseType: 'ridged',
+      noiseScale: 1.15,
+      randomness: 0.6,
+      autoSlopeWeathering: 0.75,
+    },
+    caves: [
+      {
+        id: 'cave-shadowrock-main',
+        name: 'Shadowrock Cavern',
+        x: MountainCave.x,
+        z: MountainCave.z,
+        rotation: 0,
+        scale: 1,
+        surfacePreset: 'mossyDrip',
+        floorElevation: MountainCave.floorY,
+      },
+    ],
+    revision: 2,
   };
   return applyRiverhavenVillageToTerrain(shapedBase);
 }

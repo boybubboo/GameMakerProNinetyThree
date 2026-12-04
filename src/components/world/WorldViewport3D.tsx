@@ -36,6 +36,7 @@ import {
   levelBoardToWorld,
   levelWorldToBoard,
   PlatformMotion,
+  getEntitySpawnGroundY,
   sampleLevelHeight,
   type CaveSplineStrokeInput,
 } from '../../utils/terrain';
@@ -3892,7 +3893,7 @@ export const WorldViewport3D: React.FC<WorldViewport3DProps> = ({
       }
 
       const [wx, wz] = levelBoardToWorld(level, ent.position);
-      const wy = sampleLevelHeight(level, wx, wz);
+      const wy = getEntitySpawnGroundY(level, ent, wx, wz);
       const extraY =
         ent.kind === 'platform' && !ent.platformerAddon
           ? PlatformMotion.hover(ent.platformPreset)

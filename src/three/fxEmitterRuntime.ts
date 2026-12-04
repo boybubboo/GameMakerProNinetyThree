@@ -411,6 +411,7 @@ function getCategoryForPreset(
     preset === 'bees' ||
     preset === 'flies' ||
     preset === 'butterflies' ||
+    preset === 'dragonflies' ||
     preset === 'moths' ||
     preset === 'fireflies' ||
     preset === 'birds'
@@ -512,6 +513,264 @@ function buildSculptedBirdBodyGeometry(): THREE.BufferGeometry {
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildSculptedInsectRingTube(
+  rings: { z: number; rx: number; ry: number; yOff: number; col: [number, number, number] }[],
+  radialSegs: number,
+  positions: number[],
+  colors: number[]
+): void {
+  const pushV = (p: [number, number, number], c: [number, number, number]) => {
+    positions.push(p[0], p[1], p[2]);
+    colors.push(c[0], c[1], c[2]);
+  };
+  const ringPts: [number, number, number][][] = rings.map((rg) => {
+    const pts: [number, number, number][] = [];
+    for (let s = 0; s < radialSegs; s++) {
+      const a = (s / radialSegs) * Math.PI * 2;
+      pts.push([Math.cos(a) * rg.rx, rg.yOff + Math.sin(a) * rg.ry, rg.z]);
+    }
+    return pts;
+  });
+
+  // Front cap
+  const frontC: [number, number, number] = [0, rings[0].yOff, rings[0].z + rings[0].rx * 0.75];
+  for (let s = 0; s < radialSegs; s++) {
+    const n = (s + 1) % radialSegs;
+    pushV(frontC, rings[0].col);
+    pushV(ringPts[0][s], rings[0].col);
+    pushV(ringPts[0][n], rings[0].col);
+  }
+  // Body segments
+  for (let r = 0; r < rings.length - 1; r++) {
+    const rA = ringPts[r];
+    const rB = ringPts[r + 1];
+    const cA = rings[r].col;
+    const cB = rings[r + 1].col;
+    for (let s = 0; s < radialSegs; s++) {
+      const n = (s + 1) % radialSegs;
+      pushV(rA[s], cA);
+      pushV(rB[s], cB);
+      pushV(rB[n], cB);
+      pushV(rA[s], cA);
+      pushV(rB[n], cB);
+      pushV(rA[n], cA);
+    }
+  }
+  // Tail tip cap
+  const last = rings.length - 1;
+  const tailC: [number, number, number] = [0, rings[last].yOff, rings[last].z - rings[last].rx * 0.9];
+  for (let s = 0; s < radialSegs; s++) {
+    const n = (s + 1) % radialSegs;
+    pushV(tailC, rings[last].col);
+    pushV(ringPts[last][n], rings[last].col);
+    pushV(ringPts[last][s], rings[last].col);
+  }
+}
+
+function buildDragonflyBodyGeometry(): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  // Sculpted dragonfly: wide compound-eye head (+Z) -> muscular thorax -> long needle-slender segmented abdomen (-Z)
+  buildSculptedInsectRingTube(
+    [
+      { z: 0.44, rx: 0.088, ry: 0.068, yOff: 0.015, col: [0.22, 0.28, 0.34] }, // head + twin compound eyes
+      { z: 0.36, rx: 0.048, ry: 0.044, yOff: 0.01, col: [0.35, 0.45, 0.5] },   // neck
+      { z: 0.22, rx: 0.095, ry: 0.095, yOff: 0.02, col: [0.88, 0.96, 1.0] },   // thorax
+      { z: 0.06, rx: 0.056, ry: 0.055, yOff: 0.005, col: [0.82, 0.94, 0.98] }, // waist
+      { z: -0.14, rx: 0.036, ry: 0.034, yOff: 0.0, col: [0.95, 1.0, 1.0] },    // abdomen segs
+      { z: -0.36, rx: 0.031, ry: 0.029, yOff: -0.004, col: [0.72, 0.85, 0.9] },
+      { z: -0.58, rx: 0.026, ry: 0.025, yOff: -0.006, col: [0.95, 1.0, 1.0] },
+      { z: -0.78, rx: 0.022, ry: 0.021, yOff: -0.005, col: [0.42, 0.54, 0.62] },
+      { z: -0.92, rx: 0.03, ry: 0.016, yOff: -0.004, col: [0.32, 0.4, 0.48] }, // tail clasper fan
+    ],
+    8,
+    positions,
+    colors
+  );
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildButterflyBodyGeometry(): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  // Slender dark velvety body with gently curved clubbed antennae
+  buildSculptedInsectRingTube(
+    [
+      { z: 0.25, rx: 0.044, ry: 0.04, yOff: 0.02, col: [0.22, 0.2, 0.24] },
+      { z: 0.11, rx: 0.056, ry: 0.056, yOff: 0.01, col: [0.28, 0.25, 0.28] },
+      { z: -0.04, rx: 0.036, ry: 0.036, yOff: 0.0, col: [0.24, 0.22, 0.26] },
+      { z: -0.22, rx: 0.042, ry: 0.04, yOff: -0.008, col: [0.3, 0.27, 0.3] },
+      { z: -0.38, rx: 0.018, ry: 0.018, yOff: -0.01, col: [0.22, 0.2, 0.24] },
+    ],
+    6,
+    positions,
+    colors
+  );
+
+  // Twin delicate thread antennae rising forward-outward from head (+Z, +Y)
+  for (const side of [-1, 1]) {
+    const a0: [number, number, number] = [side * 0.02, 0.045, 0.26];
+    const a1: [number, number, number] = [side * 0.085, 0.14, 0.41];
+    const a2: [number, number, number] = [side * 0.16, 0.21, 0.52];
+    const w0 = 0.009;
+    const w1 = 0.008;
+    const w2 = 0.017; // delicate clubbed tip
+    const pushAnt = (
+      pA: [number, number, number],
+      rA: number,
+      pB: [number, number, number],
+      rB: number
+    ) => {
+      positions.push(
+        pA[0] - rA, pA[1], pA[2],
+        pA[0] + rA, pA[1], pA[2],
+        pB[0] + rB, pB[1], pB[2],
+        pA[0] - rA, pA[1], pA[2],
+        pB[0] + rB, pB[1], pB[2],
+        pB[0] - rB, pB[1], pB[2]
+      );
+      for (let k = 0; k < 6; k++) colors.push(0.18, 0.16, 0.2);
+    };
+    pushAnt(a0, w0, a1, w1);
+    pushAnt(a1, w1, a2, w2);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildFireflyBodyGeometry(): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  // Delicate nocturnal beetle: hooded pronotum -> dark elytra shell -> luminous golden-lime tail tip (-Z)
+  buildSculptedInsectRingTube(
+    [
+      { z: 0.24, rx: 0.044, ry: 0.036, yOff: 0.005, col: [0.22, 0.22, 0.26] },
+      { z: 0.14, rx: 0.068, ry: 0.052, yOff: 0.015, col: [0.35, 0.28, 0.26] }, // pronotum hood
+      { z: -0.02, rx: 0.064, ry: 0.05, yOff: 0.012, col: [0.26, 0.28, 0.26] }, // wing-cover thorax
+      { z: -0.17, rx: 0.052, ry: 0.044, yOff: 0.0, col: [0.85, 1.0, 0.55] },  // glowing abdomen segment
+      { z: -0.29, rx: 0.028, ry: 0.026, yOff: -0.006, col: [1.0, 1.0, 0.72] }, // lantern tip
+    ],
+    7,
+    positions,
+    colors
+  );
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildButterflyRightWingGeometry(): THREE.BufferGeometry {
+  // Two-lobed butterfly forewing (+Z) + scalloped hindwing (-Z) extending along +X, vertex-colored veins/margins
+  const ws = new THREE.Shape();
+  ws.moveTo(0, 0.16);
+  ws.bezierCurveTo(0.22, 0.56, 0.76, 0.78, 1.08, 0.56); // graceful curved forewing costa -> apex
+  ws.bezierCurveTo(1.2, 0.36, 1.0, 0.12, 0.66, -0.02); // outer forewing margin -> cleft
+  ws.bezierCurveTo(0.92, -0.14, 0.94, -0.44, 0.68, -0.62); // rounded hindwing sweep
+  ws.bezierCurveTo(0.46, -0.74, 0.24, -0.58, 0.08, -0.34); // inner margin -> scalloped tail notch
+  ws.quadraticCurveTo(0.02, -0.2, 0, -0.14);
+  ws.closePath();
+
+  const geo = new THREE.ShapeGeometry(ws, 7);
+  geo.rotateX(Math.PI / 2); // XY (+Y forward) -> XZ (-Y becomes +Z? Wait: rotateX(+PI/2) maps +Y -> +Z!)
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const cols = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    // Natural delicate membrane camber (arch gently upwards mid-span, slight downward feather at tip)
+    const spanT = Math.min(1, Math.max(0, x / 1.15));
+    const camber = Math.sin(spanT * Math.PI) * 0.065 + (z < -0.3 ? -0.03 : 0);
+    pos.setY(i, camber);
+
+    // Painterly wing venation & dark margin border multiplied seamlessly with instanceColor
+    const radial = Math.hypot(x * 0.85, z);
+    const isOuterMargin = radial > 0.86 || spanT > 0.84;
+    const vein = Math.pow(Math.max(0, Math.sin((z / Math.max(0.18, x + 0.15)) * 12.0)), 6) * 0.24;
+    const shade = isOuterMargin ? 0.32 : Math.max(0.45, 1.06 - spanT * 0.22 - vein);
+    cols[i * 3] = shade;
+    cols[i * 3 + 1] = shade;
+    cols[i * 3 + 2] = Math.min(1, shade * (isOuterMargin ? 1.05 : 0.98));
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildDragonflyRightWingGeometry(): THREE.BufferGeometry {
+  // Paired Forewing + Hindwing slender iridescent dragonfly wings extending cleanly along +X
+  const fore = new THREE.Shape();
+  fore.moveTo(0, 0.15);
+  fore.bezierCurveTo(0.36, 0.25, 0.86, 0.26, 1.18, 0.17);
+  fore.bezierCurveTo(1.24, 0.13, 1.15, 0.05, 0.78, 0.03);
+  fore.bezierCurveTo(0.42, 0.01, 0.16, 0.06, 0, 0.09);
+  fore.closePath();
+
+  const hind = new THREE.Shape();
+  hind.moveTo(0, 0.04);
+  hind.bezierCurveTo(0.32, 0.06, 0.8, -0.02, 1.08, -0.08);
+  hind.bezierCurveTo(1.13, -0.14, 0.92, -0.25, 0.56, -0.22);
+  hind.bezierCurveTo(0.24, -0.19, 0.08, -0.08, 0, -0.03);
+  hind.closePath();
+
+  const foreGeo = new THREE.ShapeGeometry(fore, 5);
+  foreGeo.rotateX(Math.PI / 2);
+  const hindGeo = new THREE.ShapeGeometry(hind, 5);
+  hindGeo.rotateX(Math.PI / 2);
+
+  // Merge non-indexed fore & hind wings with slight dihedral angle & delicate iridescent/stigma vertex color
+  const g1 = foreGeo.index ? foreGeo.toNonIndexed() : foreGeo;
+  const g2 = hindGeo.index ? hindGeo.toNonIndexed() : hindGeo;
+  foreGeo.dispose();
+  hindGeo.dispose();
+
+  const p1 = g1.attributes.position as THREE.BufferAttribute;
+  const p2 = g2.attributes.position as THREE.BufferAttribute;
+  const totalV = p1.count + p2.count;
+  const posArr = new Float32Array(totalV * 3);
+  const colArr = new Float32Array(totalV * 3);
+
+  const writeWing = (src: THREE.BufferAttribute, offset: number, yLift: number, tiltZ: number) => {
+    for (let i = 0; i < src.count; i++) {
+      const x = src.getX(i);
+      const z = src.getZ(i);
+      const spanT = Math.min(1, x / 1.2);
+      const y = yLift + x * tiltZ + Math.sin(spanT * Math.PI) * 0.025;
+      const vi = offset + i;
+      posArr[vi * 3] = x;
+      posArr[vi * 3 + 1] = y;
+      posArr[vi * 3 + 2] = z;
+
+      // Subtle dark pterostigma cell near outer leading edge, luminous iridescent sheen inland
+      const isPtero = x > 0.86 && x < 1.06 && z > 0.09;
+      const sheen = isPtero ? 0.36 : 0.88 + spanT * 0.16;
+      colArr[vi * 3] = sheen * (isPtero ? 0.9 : 0.94);
+      colArr[vi * 3 + 1] = sheen;
+      colArr[vi * 3 + 2] = sheen * 1.06;
+    }
+  };
+
+  writeWing(p1, 0, 0.02, 0.045);
+  writeWing(p2, p1.count, -0.01, -0.03);
+  g1.dispose();
+  g2.dispose();
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
   geo.computeVertexNormals();
   return geo;
 }
@@ -1014,24 +1273,35 @@ export class FxEmitterRuntime {
     const cap = Math.min(this.activeCap, Math.max(1, Math.round(cfg.critterCount)));
     const preset = cfg.preset;
     const isBird = preset === 'birds';
+    const isDragonfly = preset === 'dragonflies';
+    const isFirefly = preset === 'fireflies';
     const isBroadWing = preset === 'butterflies' || preset === 'moths';
+    const hasVertexColorBody = isDragonfly || isBroadWing || isFirefly;
+    const hasVertexColorWing = isDragonfly || isBroadWing;
 
     // Body geometry (faces +Z)
     const bodyGeo = isBird
       ? buildSculptedBirdBodyGeometry()
+      : isDragonfly
+      ? buildDragonflyBodyGeometry()
+      : isBroadWing
+      ? buildButterflyBodyGeometry()
+      : isFirefly
+      ? buildFireflyBodyGeometry()
       : (() => {
-          const g = new THREE.CapsuleGeometry(0.16, 0.44, 4, 6);
+          const g = new THREE.CapsuleGeometry(0.11, 0.32, 4, 6);
           g.rotateX(Math.PI / 2);
           return g;
         })();
 
     const bodyMat = new THREE.MeshStandardMaterial({
       color: '#FFFFFF',
+      vertexColors: hasVertexColorBody,
       emissive: cfg.glowEnabled ? cfg.startColor : '#000000',
-      emissiveIntensity: cfg.glowEnabled ? Math.max(0.8, cfg.emissiveIntensity) : 0,
-      roughness: isBird ? 0.62 : 0.55,
-      metalness: 0.08,
-      side: isBird ? THREE.DoubleSide : THREE.FrontSide,
+      emissiveIntensity: cfg.glowEnabled ? (isFirefly ? 0.42 : Math.max(0.8, cfg.emissiveIntensity)) : 0,
+      roughness: isDragonfly ? 0.28 : isBird ? 0.62 : 0.52,
+      metalness: isDragonfly ? 0.42 : 0.08,
+      side: isBird || isBroadWing ? THREE.DoubleSide : THREE.FrontSide,
     });
     const bodyMesh = new THREE.InstancedMesh(bodyGeo, bodyMat, cap);
     bodyMesh.frustumCulled = false;
@@ -1048,25 +1318,17 @@ export class FxEmitterRuntime {
       ws.quadraticCurveTo(0.42, -0.22, 0, -0.24);
       ws.closePath();
       rightWingGeo = new THREE.ShapeGeometry(ws, 5);
-      // Shape is in XY (+Y forward), rotate -90 deg around X so +Y becomes -Z, then flip Z so leading edge is +Z
       rightWingGeo.rotateX(Math.PI / 2);
+    } else if (isDragonfly) {
+      rightWingGeo = buildDragonflyRightWingGeometry();
     } else if (isBroadWing) {
-      // Sculpted butterfly forewing + hindwing extending along +X, forewing toward +Z
-      const ws = new THREE.Shape();
-      ws.moveTo(0, 0.14);
-      ws.quadraticCurveTo(0.42, 0.62, 1.02, 0.46);
-      ws.quadraticCurveTo(1.18, 0.12, 0.66, -0.06);
-      ws.quadraticCurveTo(0.92, -0.34, 0.52, -0.58);
-      ws.quadraticCurveTo(0.18, -0.44, 0, -0.18);
-      ws.closePath();
-      rightWingGeo = new THREE.ShapeGeometry(ws, 5);
-      rightWingGeo.rotateX(Math.PI / 2);
+      rightWingGeo = buildButterflyRightWingGeometry();
     } else {
-      // Tapered insect wing
+      // Delicate gossamer hindwing for fireflies / bees / flies
       const ws = new THREE.Shape();
-      ws.moveTo(0, 0.05);
-      ws.quadraticCurveTo(0.42, 0.22, 0.74, 0.04);
-      ws.quadraticCurveTo(0.45, -0.16, 0, -0.06);
+      ws.moveTo(0, 0.04);
+      ws.quadraticCurveTo(0.28, 0.16, 0.56, 0.03);
+      ws.quadraticCurveTo(0.36, -0.12, 0, -0.04);
       ws.closePath();
       rightWingGeo = new THREE.ShapeGeometry(ws, 3);
       rightWingGeo.rotateX(Math.PI / 2);
@@ -1077,12 +1339,15 @@ export class FxEmitterRuntime {
 
     const wingMatL = new THREE.MeshStandardMaterial({
       color: '#FFFFFF',
-      emissive: cfg.glowEnabled ? cfg.endColor : '#000000',
-      emissiveIntensity: cfg.glowEnabled ? 0.55 : 0,
-      roughness: isBird ? 0.58 : 0.45,
-      transparent: !isBroadWing && !isBird,
-      opacity: isBroadWing || isBird ? 0.96 : 0.68,
+      vertexColors: hasVertexColorWing,
+      emissive: cfg.glowEnabled ? cfg.endColor : isDragonfly ? cfg.endColor : '#000000',
+      emissiveIntensity: cfg.glowEnabled ? (isFirefly ? 0.2 : 0.55) : isDragonfly ? 0.14 : 0,
+      roughness: isDragonfly ? 0.16 : isBird ? 0.58 : 0.42,
+      metalness: isDragonfly ? 0.32 : 0.04,
+      transparent: !isBird,
+      opacity: isBroadWing ? 0.94 : isBird ? 0.96 : isDragonfly ? 0.62 : 0.54,
       side: THREE.DoubleSide,
+      depthWrite: isBroadWing || isBird,
     });
     const wingMatR = wingMatL.clone();
 
@@ -1166,12 +1431,30 @@ export class FxEmitterRuntime {
 
       _colMix
         .copy(_colStart)
-        .lerp(_colEnd, preset === 'bees' ? (i % 2 === 0 ? 0.1 : 0.35) : isBird ? mix * 0.32 : mix * 0.5);
+        .lerp(
+          _colEnd,
+          preset === 'bees'
+            ? i % 2 === 0
+              ? 0.1
+              : 0.35
+            : isBird
+            ? mix * 0.32
+            : isDragonfly
+            ? mix * 0.45
+            : isFirefly
+            ? mix * 0.35
+            : mix * 0.5
+        );
       bodyMesh.setColorAt(i, _colMix);
 
-      _colMix
-        .copy(_colStart)
-        .lerp(_colEnd, isBroadWing ? mix : isBird ? 0.45 + mix * 0.45 : 0.75);
+      if (preset === 'butterflies') {
+        const bPalette = ['#F97316', '#38BDF8', '#F472B6', '#FACC15', '#A78BFA', '#FB7185'];
+        _colMix.set(bPalette[i % bPalette.length]).lerp(_colStart, 0.25 + mix * 0.25);
+      } else {
+        _colMix
+          .copy(_colStart)
+          .lerp(_colEnd, isBroadWing ? mix : isDragonfly ? 0.55 + mix * 0.4 : isBird ? 0.45 + mix * 0.45 : 0.75);
+      }
       leftWingMesh.setColorAt(i, _colMix);
       rightWingMesh.setColorAt(i, _colMix);
     }
@@ -1781,13 +2064,15 @@ export class FxEmitterRuntime {
     const cfg = this.config;
     const isBird = cfg.preset === 'birds';
     const isButterfly = cfg.preset === 'butterflies' || cfg.preset === 'moths';
+    const isDragonfly = cfg.preset === 'dragonflies';
+    const isFirefly = cfg.preset === 'fireflies';
     const radius = Math.max(0.5, cfg.roamRadius);
-    const maxH = isBird ? Math.min(6.0, radius * 0.45) : Math.min(3.2, radius * 0.85);
+    const maxH = isBird ? Math.min(6.0, radius * 0.45) : isDragonfly ? Math.min(1.8, radius * 0.45) : Math.min(3.2, radius * 0.85);
     const maxSpeed = Math.max(0.2, cfg.moveSpeed);
     const erratic = Math.max(0, cfg.erraticness);
     const flapAmpRad = THREE.MathUtils.degToRad(
       THREE.MathUtils.clamp(
-        cfg.wingFlapAmplitude ?? (isButterfly ? 72 : isBird ? 56 : 45),
+        cfg.wingFlapAmplitude ?? (isButterfly ? 74 : isBird ? 56 : isDragonfly ? 24 : 38),
         0,
         85
       )
@@ -2120,13 +2405,85 @@ export class FxEmitterRuntime {
           // Climb forces active flapping
           if (a.vy > 0.45) a.isGliding = false;
         }
+      } else if (isDragonfly) {
+        // Dragonfly dart-and-hover water-skimming flight
+        a.glideTimer -= dt;
+        if (a.glideTimer <= 0) {
+          a.isGliding = !a.isGliding; // isGliding = mid-air hover pause
+          if (a.isGliding) {
+            a.glideTimer = 0.8 + Math.random() * 1.4;
+          } else {
+            a.glideTimer = 0.45 + Math.random() * 0.75;
+            const ang = Math.random() * Math.PI * 2;
+            const r = (0.2 + Math.random() * 0.78) * radius;
+            a.tx = Math.cos(ang) * r;
+            a.tz = Math.sin(ang) * r;
+            a.ty = (Math.random() - 0.5) * maxH * 0.85;
+          }
+        }
+
+        if (a.isGliding) {
+          // Steady mid-air hover with delicate micro-drift
+          a.vx = THREE.MathUtils.damp(a.vx, 0, 8.5, dt);
+          a.vy = THREE.MathUtils.damp(a.vy, Math.sin(this.elapsed * 3.1 + a.phase) * 0.08, 7.5, dt);
+          a.vz = THREE.MathUtils.damp(a.vz, 0, 8.5, dt);
+          a.x += a.vx * dt;
+          a.y += a.vy * dt;
+          a.z += a.vz * dt;
+        } else {
+          // Crisp rapid dart toward water-skim waypoint
+          const dx = a.tx - a.x;
+          const dy = a.ty - a.y;
+          const dz = a.tz - a.z;
+          const d = Math.hypot(dx, dy, dz);
+          if (d < 0.45) {
+            a.isGliding = true;
+            a.glideTimer = 0.9 + Math.random() * 1.2;
+          } else {
+            const invD = 1 / d;
+            a.vx = THREE.MathUtils.damp(a.vx, dx * invD * maxSpeed * 1.35, 9.5, dt);
+            a.vy = THREE.MathUtils.damp(a.vy, dy * invD * maxSpeed * 0.9, 8.0, dt);
+            a.vz = THREE.MathUtils.damp(a.vz, dz * invD * maxSpeed * 1.35, 9.5, dt);
+          }
+          a.x += a.vx * dt;
+          a.y += a.vy * dt;
+          a.z += a.vz * dt;
+        }
+        const curR = Math.hypot(a.x, a.z);
+        if (curR > radius) {
+          a.x *= radius / curR;
+          a.z *= radius / curR;
+        }
+        const minY = groundLocalY + 0.16;
+        if (a.y < minY) {
+          a.y = minY;
+          a.vy = Math.abs(a.vy) * 0.4;
+        }
+      } else if (isButterfly && cfg.landingEnabled && a.birdState === 'landed') {
+        // Brief flower-nectaring rest pause
+        a.stateTimer -= dt;
+        a.vx = 0;
+        a.vy = 0;
+        a.vz = 0;
+        if (a.stateTimer <= 0) {
+          a.birdState = 'flying';
+          a.landCooldown = 4.5 + Math.random() * 7.0;
+          a.vy = 0.55;
+        }
       } else {
-        // Non-bird insects (bees, flies, butterflies, moths, fireflies)
+        // Non-bird insects (butterflies, moths, fireflies, bees, flies)
+        if (isButterfly && cfg.landingEnabled) {
+          a.landCooldown -= dt;
+          if (a.landCooldown <= 0 && a.y < groundLocalY + 0.95 && Math.random() < dt * 0.45) {
+            a.birdState = 'landed';
+            a.stateTimer = 1.6 + Math.random() * 2.2;
+          }
+        }
         const dx = a.tx - a.x;
         const dy = a.ty - a.y;
         const dz = a.tz - a.z;
         const distSq = dx * dx + dy * dy + dz * dz;
-        if (distSq < 0.35 || Math.random() < dt * (0.45 + erratic * 1.6)) {
+        if (distSq < 0.35 || Math.random() < dt * (isFirefly ? 0.32 : 0.45 + erratic * 1.6)) {
           const ang = Math.random() * Math.PI * 2;
           const r = Math.cbrt(Math.random()) * radius;
           a.tx = Math.cos(ang) * r;
@@ -2135,15 +2492,20 @@ export class FxEmitterRuntime {
         }
 
         const invD = distSq > 0.001 ? 1 / Math.sqrt(distSq) : 0;
-        const steer = 2.4 + erratic * 3.2;
+        const steer = isFirefly ? 1.5 : 2.4 + erratic * 3.2;
         a.vx += dx * invD * maxSpeed * steer * dt;
         a.vy += dy * invD * maxSpeed * steer * 0.7 * dt;
         a.vz += dz * invD * maxSpeed * steer * dt;
 
-        a.vx += -a.z * 0.55 * dt;
-        a.vz += a.x * 0.55 * dt;
+        a.vx += -a.z * (isFirefly ? 0.25 : 0.55) * dt;
+        a.vz += a.x * (isFirefly ? 0.25 : 0.55) * dt;
 
-        if (erratic > 0.05) {
+        if (isButterfly) {
+          // Buoyant figure-8 / petal-weave meadow motion
+          a.vx += Math.sin(this.elapsed * 2.7 + a.phase * 2.1) * maxSpeed * 1.15 * dt;
+          a.vz += Math.cos(this.elapsed * 2.3 + a.phase * 1.7) * maxSpeed * 1.15 * dt;
+          a.vy += Math.sin(this.elapsed * 3.2 + a.phase) * maxSpeed * 0.55 * dt;
+        } else if (erratic > 0.05) {
           a.vx += Math.sin(this.elapsed * 5.7 + a.phase * 3.1) * erratic * maxSpeed * 2.2 * dt;
           a.vy += Math.cos(this.elapsed * 6.3 + a.phase * 2.3) * erratic * maxSpeed * 1.4 * dt;
           a.vz += Math.cos(this.elapsed * 5.1 + a.phase * 4.1) * erratic * maxSpeed * 2.2 * dt;
@@ -2176,7 +2538,10 @@ export class FxEmitterRuntime {
       }
 
       // Advance wingbeat phase monotonically & compute symmetric flap angle!
-      const isActivelyFlapping = !(isBird && (a.isGliding || a.birdState === 'landed'));
+      const isActivelyFlapping = !(
+        (isBird && (a.isGliding || a.birdState === 'landed')) ||
+        (isButterfly && a.birdState === 'landed')
+      );
       if (isActivelyFlapping) {
         a.wingPhase += dt * cfg.flutterSpeed * flapRateMul;
       } else if (isBird && a.isGliding) {
@@ -2187,10 +2552,11 @@ export class FxEmitterRuntime {
 
       let flapAngle: number;
       if (wingFoldBlend > 0.5) {
-        // Folded wings neatly tucked against body while perched
         flapAngle = -1.18;
+      } else if (isButterfly && a.birdState === 'landed') {
+        // Slowly fan wings open & closed while resting on a wildflower
+        flapAngle = 0.65 + Math.sin(this.elapsed * 2.2 + a.phase) * 0.42;
       } else if (isBird && a.isGliding) {
-        // Slight upward dihedral while soaring/gliding
         flapAngle = 0.14;
       } else if (isButterfly) {
         // Butterflies lift wings high above back (+1.0) and sweep gently below horizontal (-0.55)
@@ -2201,17 +2567,17 @@ export class FxEmitterRuntime {
       }
 
       // Subtle vertical bob synced to butterfly downstroke
-      const bodyBobY = isButterfly ? -Math.sin(a.wingPhase) * sz * 0.16 : 0;
+      const bodyBobY = isButterfly && a.birdState !== 'landed' ? -Math.sin(a.wingPhase) * sz * 0.16 : 0;
 
-      // Smooth bank angle into turns (for birds & butterflies)
+      // Smooth bank angle into turns (for birds, butterflies & dragonflies)
       const turnCross = prevVx * a.vz - prevVz * a.vx;
       const targetBank =
-        wingFoldBlend > 0.5
+        wingFoldBlend > 0.5 || (isButterfly && a.birdState === 'landed')
           ? 0
-          : THREE.MathUtils.clamp(turnCross * (isBird ? 0.22 : 0.12), -0.52, 0.52);
+          : THREE.MathUtils.clamp(turnCross * (isBird ? 0.22 : isDragonfly ? 0.18 : 0.12), -0.52, 0.52);
       a.bankAngle = THREE.MathUtils.damp(a.bankAngle, targetBank, 6.5, dt);
 
-      // Compute clean upright yaw/pitch/bank orientation (avoids roll flip glitches from setFromUnitVectors)
+      // Compute clean upright yaw/pitch/bank orientation
       const horizSpd = Math.hypot(a.vx, a.vz);
       if (horizSpd > 0.05) {
         a.headingYaw = Math.atan2(a.vx, a.vz);
@@ -2219,6 +2585,8 @@ export class FxEmitterRuntime {
       const pitch =
         wingFoldBlend > 0.5
           ? -0.06
+          : isDragonfly
+          ? THREE.MathUtils.clamp(-Math.atan2(a.vy, Math.max(0.6, horizSpd)) * 0.35, -0.25, 0.25)
           : THREE.MathUtils.clamp(-Math.atan2(a.vy, Math.max(0.4, horizSpd)) * 0.65, -0.55, 0.55);
 
       _euler.set(pitch, a.headingYaw, a.bankAngle, 'YXZ');
@@ -2231,10 +2599,8 @@ export class FxEmitterRuntime {
       this.critterBodyMesh.setMatrixAt(i, _dummy.matrix);
 
       // True symmetric Left & Right wing flapping around body centerline (+Z)!
-      // Right wing (+X) rotates +flapAngle around Z -> tip lifts +Y.
-      // Left wing (-X, mirrored geometry) rotates -flapAngle around Z -> tip lifts +Y identically!
-      const wingScale = isBird ? sz * 1.15 : sz * 1.45;
-      const wingOffsetY = isBird ? sz * 0.08 : sz * 0.06;
+      const wingScale = isBird ? sz * 1.15 : isDragonfly ? sz * 1.18 : isFirefly ? sz * 1.05 : sz * 1.38;
+      const wingOffsetY = isBird ? sz * 0.08 : isDragonfly ? sz * 0.035 : sz * 0.04;
       const wingTuckScaleX = wingFoldBlend > 0.5 ? wingScale * 0.45 : wingScale;
       const wingFoldPitchY = wingFoldBlend > 0.5 ? 0.35 : 0;
 
@@ -2247,7 +2613,7 @@ export class FxEmitterRuntime {
       _dummy.updateMatrix();
       this.critterRightWingMesh.setMatrixAt(i, _dummy.matrix);
 
-      // Left wing (mirrored geometry -> negative Z rotation raises -X wingtip UP symmetrically!)
+      // Left wing
       _euler.set(0, wingFoldPitchY, -flapAngle, 'YXZ');
       _wingQuat.setFromEuler(_euler);
       _dummy.position.set(a.x, a.y + bodyBobY + wingOffsetY, a.z);
@@ -2257,16 +2623,22 @@ export class FxEmitterRuntime {
       this.critterLeftWingMesh.setMatrixAt(i, _dummy.matrix);
 
       if (glowOffsets && glowScales && glowColors) {
-        const pulse =
-          cfg.preset === 'fireflies'
-            ? 0.25 + Math.pow(0.5 + 0.5 * Math.sin(this.elapsed * 2.6 + a.glowPhase), 2.4) * 0.95
-            : 0.72 + Math.sin(this.elapsed * 4.5 + a.glowPhase) * 0.22;
-        const gSz = sz * 3.8 * (0.75 + pulse * 0.45);
+        let pulse = 0.72 + Math.sin(this.elapsed * 4.5 + a.glowPhase) * 0.22;
+        if (isFirefly) {
+          // Natural asynchronous lantern pulse: dark glide -> warm soft glow peak -> slow fade
+          const cycle = (this.elapsed * 0.52 + a.glowPhase) % (Math.PI * 2);
+          const wave = Math.max(0, Math.sin(cycle));
+          pulse = 0.08 + Math.pow(wave, 3.2) * 0.96;
+        }
+        const tailOffset = isFirefly ? -sz * 0.22 : 0;
+        const gx = a.x + Math.sin(a.headingYaw) * tailOffset;
+        const gz = a.z + Math.cos(a.headingYaw) * tailOffset;
+        const gSz = (isFirefly ? sz * 4.4 : sz * 3.8) * (0.65 + pulse * 0.55);
         _colMix.copy(_colStart).lerp(_colEnd, a.colorMix);
 
-        glowOffsets[i * 3] = a.x;
-        glowOffsets[i * 3 + 1] = a.y + bodyBobY;
-        glowOffsets[i * 3 + 2] = a.z;
+        glowOffsets[i * 3] = gx;
+        glowOffsets[i * 3 + 1] = a.y + bodyBobY - sz * 0.01;
+        glowOffsets[i * 3 + 2] = gz;
         glowScales[i * 2] = gSz;
         glowScales[i * 2 + 1] = gSz;
         glowColors[i * 4] = _colMix.r;

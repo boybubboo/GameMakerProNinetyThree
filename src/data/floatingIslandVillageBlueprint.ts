@@ -627,10 +627,10 @@ export function buildFloatingIslandVillagePieces(terrain: TerrainData): PlayerBu
   }
 
   // =========================================================================
-  // 11. RIVERSIDE WATERMILL (-1, 29) & TALL GRAIN SILO (-6.8, 26.5)
+  // 11. RIVERSIDE WATERMILL (-1.5, 36.5) & TALL GRAIN SILO (-6.6, 40.2)
   // =========================================================================
   {
-    const wm = makeComposer(-1.0, 29.0, -148);
+    const wm = makeComposer(-1.5, 36.5, -26);
     for (const fx of [-1, 1]) {
       for (const fz of [-1, 1]) {
         wm.put(fx, 0, fz, 0, 'cottageFoundation', 'mossyFieldstone');
@@ -656,11 +656,11 @@ export function buildFloatingIslandVillagePieces(terrain: TerrainData): PlayerBu
     wm.put(0.4, wallY, -0.9, 0, 'mercantileCounter', 'timberPlank');
     wm.put(-0.9, wallY, 0.4, 0, 'cottageTable', 'timberPlank');
 
-    // Turning Overshot Waterwheel mounted on the river-facing back flank (-Z points NE into IslandRiver!)
-    wm.put(0.1, -0.45, -2.95, 90, 'watermillWheel', 'timberPlank');
+    // Turning Overshot Waterwheel mounted on the river-facing back flank (-Z points NE toward IslandRiver!)
+    wm.put(0.1, 0.25, -2.95, 90, 'watermillWheel', 'timberPlank');
   }
-  // Tall Cylindrical Stone & Plaster Grain Silo beside the Watermill
-  addGrounded('grainSilo', 'wattlePlaster', -6.8, 26.5, 162);
+  // Tall Cylindrical Stone & Plaster Grain Silo beside the Watermill on dry ground
+  addGrounded('grainSilo', 'wattlePlaster', -6.6, 40.2, 162);
 
   // =========================================================================
   // 12. LUMBER MILL & CHOPPING YARD (-36, 26)
@@ -804,6 +804,214 @@ export function buildFloatingIslandVillagePieces(terrain: TerrainData): PlayerBu
     py.putGrounded(0.4, pz + 1.0, 0, 'streetLampPost', 'rustedIron');
   }
 
+  // =========================================================================
+  // 17. SPOOKY WITCH'S HOLLOW COTTAGE (-378, 232) IN MIREHOLLOW SWAMP
+  // =========================================================================
+  {
+    const wc = makeComposer(-378.0, 232.0, 42);
+    for (const fx of [-2, 0, 2]) {
+      for (const fz of [-1, 1]) {
+        wc.put(fx, 0, fz, 0, 'cottageFoundation', 'crackedSlate');
+      }
+    }
+    const wallY = 0.36;
+    wc.put(-2, wallY, 2, 0, 'shutteredWindowWall', 'weatheredSlats');
+    wc.put(0, wallY, 2, 0, 'hobbitDoor', 'crackedSlate');
+    wc.put(2, wallY, 2, 0, 'roundWindowWall', 'weatheredSlats');
+    wc.put(-2, wallY, -2, 180, 'crossbeamTimberWall', 'crackedSlate');
+    wc.put(0, wallY, -2, 180, 'crossbeamTimberWall', 'weatheredSlats');
+    wc.put(2, wallY, -2, 180, 'archedWindowWall', 'weatheredSlats');
+    wc.put(-3, wallY, -1, 270, 'crossbeamTimberWall', 'crackedSlate');
+    wc.put(-3, wallY, 1, 270, 'roundWindowWall', 'weatheredSlats');
+    wc.put(3, wallY, -1, 90, 'crossbeamTimberWall', 'crackedSlate');
+    wc.put(3, wallY, 1, 90, 'shutteredWindowWall', 'weatheredSlats');
+
+    // Steep crooked slate Witch roof + tall dark conical Spire Turret
+    const roofY = wallY + 2.15;
+    wc.put(0, roofY, 0, 0, 'scallopedSlateRoof', 'crackedSlate', {
+      customDimensions: { width: 6.9, length: 4.9, height: 2.35 },
+    });
+    wc.put(2.65, 0, 1.5, 22, 'cottageTurret', 'weatheredSlats');
+    wc.put(2.65, 3.05, 1.5, 22, 'conicalTurretRoof', 'crackedSlate');
+    wc.put(-2.0, roofY + 0.35, -1.0, 0, 'stoneChimney', 'crackedSlate');
+
+    // Crooked porch, flickering bog lanterns, hanging herbs & potion shelves
+    wc.put(0, 0, 2.75, 0, 'stonePorchSteps', 'crackedSlate');
+    wc.put(0, 0, 3.05, 0, 'timberPorchShelter', 'crackedSlate');
+    wc.put(-1.15, wallY + 1.82, 2.32, 0, 'cottageLantern', 'rustedIron');
+    wc.put(1.15, wallY + 1.82, 2.32, 0, 'cottageLantern', 'rustedIron');
+    wc.put(1.85, wallY + 1.9, 2.52, 0, 'hangingHerbBundles', 'weatheredSlats');
+    wc.put(-1.85, wallY + 1.9, 2.52, 0, 'hangingHerbBundles', 'weatheredSlats');
+    wc.put(-3.22, wallY + 0.25, 0, 270, 'climbingIvyDrape', 'mossyThatch');
+    wc.putGrounded(-2.8, 3.6, 18, 'streetLampPost', 'rustedIron');
+    wc.putGrounded(2.9, 3.7, -25, 'streetLampPost', 'rustedIron');
+
+    // Interior potions, hearth & table
+    wc.put(-1.95, wallY, -1.15, 0, 'stoneHearth', 'crackedSlate');
+    wc.put(1.65, wallY, -1.1, -18, 'apothecaryPotionShelf', 'weatheredSlats');
+    wc.put(0.15, wallY, -1.15, 0, 'apothecaryPotionShelf', 'weatheredSlats');
+    wc.put(0, wallY + 1.72, 0.2, 0, 'hangingHerbBundles', 'weatheredSlats');
+    wc.put(-0.9, wallY, 0.55, 25, 'cottageTable', 'weatheredSlats');
+    wc.put(0, wallY, 0.2, 0, 'wovenRug', 'mossyThatch');
+    addBackYardFence(wc, 2.8, -2.2, 2.8);
+  }
+
+  // =========================================================================
+  // 18. WILDFLOWER DOWNS — MEADOWBROOK THATCH COTTAGE (-72, 265)
+  // =========================================================================
+  {
+    const mc = makeComposer(-72.0, 265.0, -18);
+    for (const fx of [-2, 0, 2]) {
+      for (const fz of [-1, 1]) {
+        mc.put(fx, 0, fz, 0, 'cottageFoundation', 'mossyFieldstone');
+      }
+    }
+    const wallY = 0.36;
+    mc.put(-2, wallY, 2, 0, 'pictureBayWindowWall', 'agedWhitewash');
+    mc.put(0, wallY, 2, 0, 'hobbitDoor', 'mossyFieldstone');
+    mc.put(2, wallY, 2, 0, 'shutteredWindowWall', 'agedWhitewash');
+    mc.put(-2, wallY, -2, 180, 'crossbeamTimberWall', 'agedWhitewash');
+    mc.put(0, wallY, -2, 180, 'archedWindowWall', 'agedWhitewash');
+    mc.put(2, wallY, -2, 180, 'crossbeamTimberWall', 'agedWhitewash');
+    mc.put(-3, wallY, -1, 270, 'crossbeamTimberWall', 'agedWhitewash');
+    mc.put(-3, wallY, 1, 270, 'roundWindowWall', 'agedWhitewash');
+    mc.put(3, wallY, -1, 90, 'crossbeamTimberWall', 'agedWhitewash');
+    mc.put(3, wallY, 1, 90, 'shutteredWindowWall', 'agedWhitewash');
+
+    const roofY = wallY + 2.15;
+    mc.put(0, roofY, 0, 0, 'mossyThatchRoof', 'mossyThatch', {
+      customDimensions: { width: 6.8, length: 4.9, height: 2.0 },
+    });
+    mc.put(-1.7, roofY + 0.42, 0.2, 270, 'roofGableWindow', 'mossyThatch');
+    mc.put(1.85, roofY + 0.25, -1.0, 0, 'stoneChimney', 'mossyFieldstone');
+
+    mc.put(0, 0, 2.7, 0, 'stonePorchSteps', 'mossyFieldstone');
+    mc.put(0, 0, 3.0, 0, 'timberPorchShelter', 'mossyThatch');
+    mc.put(-1.12, wallY + 1.82, 2.32, 0, 'cottageLantern', 'rustedIron');
+    mc.put(1.12, wallY + 1.82, 2.32, 0, 'cottageLantern', 'rustedIron');
+    mc.put(-2.0, wallY + 0.72, 2.48, 0, 'windowFlowerBox', 'timberPlank');
+    mc.put(2.0, wallY + 0.72, 2.42, 0, 'windowFlowerBox', 'timberPlank');
+    mc.putGrounded(-2.2, 3.45, 0, 'wildflowerBed', 'mossyThatch');
+    mc.putGrounded(2.2, 3.45, 0, 'wildflowerBed', 'mossyThatch');
+    mc.putGrounded(2.6, 3.9, -15, 'gardenBench', 'timberPlank');
+    mc.put(-1.8, wallY, -1.15, 0, 'stoneHearth', 'mossyFieldstone');
+    mc.put(1.6, wallY, -1.1, -15, 'bookshelf', 'timberPlank');
+    mc.put(0, wallY, 0.4, 0, 'wovenRug', 'thatchedStraw');
+    addBackYardFence(mc, 2.8, -2.2, 3.0);
+  }
+
+  // =========================================================================
+  // 19. SOUTHERN SEA-BLUFF COTTAGE (74, 345)
+  // =========================================================================
+  {
+    const bc = makeComposer(74.0, 345.0, -158);
+    for (const fx of [-1, 1]) {
+      for (const fz of [-1, 1]) {
+        bc.put(fx, 0, fz, 0, 'cottageFoundation', 'mossyFieldstone');
+      }
+    }
+    const wallY = 0.36;
+    bc.put(-1, wallY, 2, 0, 'archedDoorway', 'mossyFieldstone');
+    bc.put(1, wallY, 2, 0, 'pictureBayWindowWall', 'wattlePlaster');
+    bc.put(-1, wallY, -2, 180, 'crossbeamTimberWall', 'wattlePlaster');
+    bc.put(1, wallY, -2, 180, 'archedWindowWall', 'wattlePlaster');
+    bc.put(-2, wallY, -1, 270, 'crossbeamTimberWall', 'wattlePlaster');
+    bc.put(-2, wallY, 1, 270, 'roundWindowWall', 'wattlePlaster');
+    bc.put(2, wallY, -1, 90, 'crossbeamTimberWall', 'wattlePlaster');
+    bc.put(2, wallY, 1, 90, 'shutteredWindowWall', 'wattlePlaster');
+
+    const roofY = wallY + 2.15;
+    bc.put(0, roofY, 0, 90, 'scallopedSlateRoof', 'blueScallopSlate', {
+      customDimensions: { width: 4.85, length: 4.85, height: 1.85 },
+    });
+    bc.put(-1.1, roofY + 0.25, -1.0, 0, 'stoneChimney', 'mossyFieldstone');
+    bc.put(-1.0, 0, 2.7, 0, 'stonePorchSteps', 'mossyFieldstone');
+    bc.put(-1.0, 0, 3.0, 0, 'timberPorchShelter', 'blueScallopSlate');
+    bc.put(-1.9, wallY + 1.82, 2.3, 0, 'cottageLantern', 'rustedIron');
+    bc.put(1.0, wallY + 0.72, 2.46, 0, 'windowFlowerBox', 'timberPlank');
+    bc.putGrounded(1.8, 3.35, -10, 'gardenBench', 'timberPlank');
+    bc.put(0.8, wallY, -1.1, 0, 'stoneHearth', 'mossyFieldstone');
+    bc.put(-0.8, wallY, -0.9, 12, 'bookshelf', 'timberPlank');
+    bc.put(0, wallY, 0.35, 0, 'wovenRug', 'blueScallopSlate');
+    addBackYardFence(bc, 2.2, -2.2, 2.6);
+  }
+
+  // =========================================================================
+  // 20. AZURE PINE LAKESIDE CABIN COTTAGE (146, -152) + SHORE ROWBOAT
+  // =========================================================================
+  {
+    const lc = makeComposer(146.0, -152.0, 122);
+    for (const fx of [-2, 0, 2]) {
+      for (const fz of [-1, 1]) {
+        lc.put(fx, 0, fz, 0, 'cottageFoundation', 'roundLogs');
+      }
+    }
+    const wallY = 0.36;
+    lc.put(-2, wallY, 2, 0, 'shutteredWindowWall', 'roundLogs');
+    lc.put(0, wallY, 2, 0, 'archedDoorway', 'roundLogs');
+    lc.put(2, wallY, 2, 0, 'pictureBayWindowWall', 'roundLogs');
+    lc.put(-2, wallY, -2, 180, 'crossbeamTimberWall', 'roundLogs');
+    lc.put(0, wallY, -2, 180, 'archedWindowWall', 'roundLogs');
+    lc.put(2, wallY, -2, 180, 'crossbeamTimberWall', 'roundLogs');
+    lc.put(-3, wallY, -1, 270, 'crossbeamTimberWall', 'roundLogs');
+    lc.put(-3, wallY, 1, 270, 'roundWindowWall', 'roundLogs');
+    lc.put(3, wallY, -1, 90, 'crossbeamTimberWall', 'roundLogs');
+    lc.put(3, wallY, 1, 90, 'shutteredWindowWall', 'roundLogs');
+
+    const roofY = wallY + 2.15;
+    lc.put(0, roofY, 0, 0, 'scallopedSlateRoof', 'cedarShingle', {
+      customDimensions: { width: 6.8, length: 4.9, height: 1.92 },
+    });
+    lc.put(1.85, roofY + 0.42, 0.2, 90, 'roofGableWindow', 'cedarShingle');
+    lc.put(-1.9, roofY + 0.25, -1.0, 0, 'stoneChimney', 'mossyFieldstone');
+    lc.put(0, 0, 2.7, 0, 'stonePorchSteps', 'mossyFieldstone');
+    lc.put(0, 0, 3.0, 0, 'timberPorchShelter', 'cedarShingle');
+    lc.put(-1.12, wallY + 1.82, 2.32, 0, 'cottageLantern', 'rustedIron');
+    lc.put(1.12, wallY + 1.82, 2.32, 0, 'cottageLantern', 'rustedIron');
+    lc.putGrounded(2.6, 3.6, 0, 'gardenBench', 'roundLogs');
+    lc.putGrounded(-2.8, 3.7, 15, 'streetLampPost', 'rustedIron');
+    lc.put(-1.8, wallY, -1.15, 0, 'stoneHearth', 'mossyFieldstone');
+    lc.put(1.2, wallY, 0.45, 0, 'cottageTable', 'timberPlank');
+    addBackYardFence(lc, 2.8, -2.2, 2.8);
+  }
+  addWorld('woodenRowboat', 'cedarShingle', 166.0, IslandTerrain.waterLevel + 0.2, -162.0, 48);
+
+  // =========================================================================
+  // 21. WHISPERING LILYPOND GLADE COTTAGE (192, 198)
+  // =========================================================================
+  {
+    const pc = makeComposer(192.0, 198.0, 68);
+    for (const fx of [-1, 1]) {
+      for (const fz of [-1, 1]) {
+        pc.put(fx, 0, fz, 0, 'cottageFoundation', 'mossyFieldstone');
+      }
+    }
+    const wallY = 0.36;
+    pc.put(-1, wallY, 2, 0, 'hobbitDoor', 'mossyFieldstone');
+    pc.put(1, wallY, 2, 0, 'pictureBayWindowWall', 'wattlePlaster');
+    pc.put(-1, wallY, -2, 180, 'crossbeamTimberWall', 'wattlePlaster');
+    pc.put(1, wallY, -2, 180, 'roundWindowWall', 'wattlePlaster');
+    pc.put(-2, wallY, -1, 270, 'crossbeamTimberWall', 'wattlePlaster');
+    pc.put(-2, wallY, 1, 270, 'shutteredWindowWall', 'wattlePlaster');
+    pc.put(2, wallY, -1, 90, 'crossbeamTimberWall', 'wattlePlaster');
+    pc.put(2, wallY, 1, 90, 'archedWindowWall', 'wattlePlaster');
+
+    const roofY = wallY + 2.15;
+    pc.put(0, roofY, 0, 90, 'mossyThatchRoof', 'thatchedStraw', {
+      customDimensions: { width: 4.85, length: 4.85, height: 1.86 },
+    });
+    pc.put(1.1, roofY + 0.25, -1.0, 0, 'stoneChimney', 'mossyFieldstone');
+    pc.put(-1.0, 0, 2.7, 0, 'stonePorchSteps', 'mossyFieldstone');
+    pc.put(-1.0, 0, 3.0, 0, 'timberPorchShelter', 'thatchedStraw');
+    pc.put(-1.9, wallY + 1.82, 2.3, 0, 'cottageLantern', 'rustedIron');
+    pc.put(1.0, wallY + 0.72, 2.46, 0, 'windowFlowerBox', 'timberPlank');
+    pc.putGrounded(1.8, 3.4, -12, 'gardenBench', 'timberPlank');
+    pc.putGrounded(-2.2, 3.4, 8, 'wildflowerBed', 'mossyThatch');
+    pc.put(0.8, wallY, -1.1, 0, 'stoneHearth', 'mossyFieldstone');
+    pc.put(0, wallY, 0.3, 0, 'wovenRug', 'thatchedStraw');
+    addBackYardFence(pc, 2.2, -2.2, 2.6);
+  }
+
   return pieces;
 }
 
@@ -811,7 +1019,7 @@ export function buildFloatingIslandVillagePieces(terrain: TerrainData): PlayerBu
  * Generates living village NPCs, tethered tavern horses, lumberjack & chopping stumps,
  * orchard merchant & interactive garden beds, and pasture livestock (chickens, pigs, cows).
  */
-export function createFloatingIslandVillageEntities(): LevelEntity[] {
+export function createFloatingIslandVillageEntities(worldRadius = IslandTerrain.radius): LevelEntity[] {
   const place = (
     kind: EntityKind,
     label: string,
@@ -819,8 +1027,8 @@ export function createFloatingIslandVillageEntities(): LevelEntity[] {
     wz: number,
     extra?: Partial<LevelEntity>
   ): LevelEntity => {
-    const pt = IslandTerrain.worldToBoard(wx, wz);
-    return createEntity(kind, label, pt.x, pt.y, extra);
+    const r = Math.max(24, worldRadius);
+    return createEntity(kind, label, 0.5 + (wx / r) * 0.5, 0.5 + (wz / r) * 0.5, extra);
   };
 
   return [

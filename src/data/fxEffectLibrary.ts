@@ -1106,6 +1106,7 @@ export function createCustomFxTemplate(
     bees: 'bug',
     flies: 'bug',
     butterflies: 'wind',
+    dragonflies: 'wind',
     moths: 'wind',
     fireflies: 'sun',
     birds: 'bird',
